@@ -1,0 +1,147 @@
+rules_version = '2';
+
+/* ============================================================================
+   KEELLS NEW OUTLET TRACKER — Firestore security rules
+   ----------------------------------------------------------------------------
+   Replaces the temporary "allow anyone until <date>" starter rules. Paste the
+   whole file into Firebase console → Firestore Database → Rules → Publish
+   (or deploy with the Firebase CLI: `firebase deploy --only firestore:rules`).
+
+   How access maps to the app — every DB call routes through js/db.js:
+
+     outlets/{id}          app.html  — always behind a Firebase login (guardApp)
+     settings/assumptions  app.html  — always behind a Firebase login
+     users/{uid}           owner self-service (sign-in, profile edit, login row)
+                           + Admin dashboard roster / block / kick / delete
+     allowedEmails/{key}   sign-up email gate  + Admin dashboard add/remove
+     logins/{auto}         written at sign-in, read by the Admin dashboard
+     settings/admin        admin password gate (SHA-256 hash)
+     shares/{token}        view-only share links (which tabs a link exposes)
+
+   VIEW-ONLY SHARING: a recipient of app.html?share=<token> is signed in
+   anonymously. Anonymous sessions can READ outlets/assumptions/shares but
+   every write rule requires isStaff(), so a shared link can never change data.
+   Anonymous sign-in must be enabled in Firebase console → Authentication →
+   Sign-in method for share links to work.
+
+   ⚠  ADMIN SURFACE IS NOT FIREBASE-AUTHENTICATED.
+   The Admin dashboard (admin.html) is gated by an app password stored in
+   settings/admin plus a sessionStorage flag — it never signs into Firebase.
+   The sign-up screen likewise checks the allow-list BEFORE the account exists.
+   Those requests arrive with request.auth == null, so the collections they
+   touch (users roster, allowedEmails, logins reads, settings/admin) must stay
+   reachable without a login or the dashboard + sign-up break. Everything the
+   authenticated app touches (outlets, assumptions, a user's own profile) IS
+   locked down. See the HARDENING block at the very bottom to close the admin
+   gap once admin.html is moved onto Firebase Auth.
+   ============================================================================ */
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn()   { return request.auth != null; }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    /* A view-only share recipient is signed in ANONYMOUSLY: they may read the
+       shared data but must never write. Staff sign in with email/password. */
+    function isAnon()     { return signedIn() && request.auth.token.firebase.sign_in_provider == 'anonymous'; }
+    function isStaff()    { return signedIn() && !isAnon(); }
+
+    /* ---- CONFIDENTIAL BUSINESS DATA — signed-in accounts only ------------- */
+    /* Outlet records and the financial assumptions behind the loss figures.
+       app.html requires a Firebase login before any of this is read/written,
+       and accounts only exist for emails an admin approved. */
+    match /outlets/{outletId} {
+      allow read:  if signedIn();      // staff + view-only share recipients
+      allow write: if isStaff();       // anonymous share viewers can never edit
+    }
+    match /settings/assumptions {
+      allow read:  if signedIn();
+      allow write: if isStaff();
+    }
+
+    /* ---- VIEW-ONLY SHARE LINKS ------------------------------------------- */
+    /* A share doc says which tabs a link exposes. The recipient reads their own
+       token after signing in anonymously; only staff can mint or revoke one. */
+    match /shares/{token} {
+      allow read:  if signedIn();
+      allow write: if isStaff();
+    }
+
+    /* ---- USER PROFILES ---------------------------------------------------- */
+    /* Roster is readable (a user reads their own; the admin dashboard lists
+       everyone). A SIGNED-IN user may only create/edit/delete THEIR OWN doc,
+       which blocks one logged-in employee from tampering with another's
+       profile or block/kick flags. The unauthenticated admin dashboard keeps
+       its block / kick / remove powers via the `!signedIn()` branch. */
+    match /users/{uid} {
+      allow read:                   if true;
+      allow create, update, delete: if !signedIn() || (isOwner(uid) && !isAnon());
+    }
+
+    /* ---- EMAIL ALLOW-LIST (registration gate) ----------------------------- */
+    /* Read must be open: sign-up checks an email before the account exists.
+       Writes are the admin add/remove and the sign-up step that flips `used`. */
+    match /allowedEmails/{key} {
+      allow read, write: if true;
+    }
+
+    /* ---- LOGIN HISTORY (30-day retention) --------------------------------- */
+    /* A row is created by the user who just signed in (uid must match); the
+       retention purge (batch delete) runs in that same signed-in moment; the
+       admin dashboard reads recent logins. Rows are never edited. */
+    match /logins/{id} {
+      allow create: if isStaff() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isStaff();
+      allow read:   if true;
+      allow update: if false;
+    }
+
+    /* ---- ADMIN CREDENTIALS ------------------------------------------------ */
+    /* Only a SHA-256 password hash + username. Read by the admin login screen;
+       written on the first default login and from the Security view. */
+    match /settings/admin {
+      allow read, write: if true;
+    }
+
+    /* ---- Default deny for anything not matched above ---------------------- */
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
+/* ============================================================================
+   HARDENING (optional, recommended before a wider rollout)
+   ----------------------------------------------------------------------------
+   To fully lock the admin surface, give the admin a real Firebase identity and
+   check it in the rules instead of trusting the client-side password gate:
+
+     1. Firebase console → Authentication: create an admin account
+        (e.g. admin@keells.lk). In Firestore set that user's
+        users/{uid} doc field  isAdmin: true.
+     2. Change admin.html to require a signed-in user whose profile has
+        isAdmin == true (onAuthStateChanged, not just sessionStorage), and
+        change the admin login to signInWithEmailAndPassword.
+     3. Swap the open rules above for these:
+
+        function isAdmin() {
+          return signedIn() &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+        }
+        match /users/{uid} {
+          allow read:  if isOwner(uid) || isAdmin();
+          allow create, update, delete: if isOwner(uid) || isAdmin();
+        }
+        match /allowedEmails/{key} {
+          allow get:         if true;        // sign-up checks one email
+          allow list, write: if isAdmin();
+        }
+        match /logins/{id} {
+          allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+          allow read, delete: if isAdmin();
+          allow update: if false;
+        }
+        match /settings/admin {
+          allow read, write: if isAdmin();
+        }
+   ============================================================================ */

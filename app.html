@@ -1,0 +1,2829 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Outlet Tracker</title>
+<link rel="icon" href="assets/keells-mark.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  /* ---- app-specific bits layered on the shared design system ---- */
+  .head{margin-bottom:6px;}
+  .head h1{margin:0;font-size:21px;font-weight:800;letter-spacing:-.01em;}
+  .head p{margin:2px 0 0;font-size:12.5px;color:var(--text-muted);}
+  .topbar .ttl{display:flex;flex-direction:column;}
+
+  .fy-chip{display:inline-flex;align-items:center;gap:7px;background:var(--green-50);color:var(--green-dark);
+    font-size:11px;font-weight:800;padding:5px 11px;border-radius:999px;border:1px solid var(--green-200);}
+  .fy-chip svg{width:13px;height:13px;}
+
+  .chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    padding:18px 20px 14px;box-shadow:var(--shadow);}
+  .chart-card h3{margin:0 0 2px;font-size:14px;font-weight:800;}
+  .chart-card .csub{margin:0 0 14px;font-size:11.5px;color:var(--text-muted);}
+  .chart-box{position:relative;height:260px;}
+  .chart-box.tall{height:300px;}
+  .grid3{display:grid;grid-template-columns:1.4fr 1fr;gap:18px;} @media(max-width:980px){.grid3{grid-template-columns:1fr;}}
+
+  /* Overview: dense insight page — scrolls naturally, charts keep fixed heights */
+  .stat .prog{height:5px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin-top:12px;}
+  .stat .prog i{display:block;height:100%;border-radius:99px;background:var(--green);width:0;animation:progGrow .9s cubic-bezier(.34,1.06,.5,1) forwards;}
+  .stat.net .prog{background:rgba(255,255,255,.16);}
+  .stat.net .prog i{background:#5ed88f;}
+  .stat .sub{font-size:10.5px;font-weight:700;color:var(--text-light);margin-top:7px;}
+  .stat.net .sub{color:#9fc9b5;}
+  @keyframes progGrow{from{width:0;} to{width:var(--w,0%);}}
+  /* upcoming openings list */
+  .up-row{display:flex;align-items:center;gap:12px;padding:11px 2px;border-top:1px solid var(--border);}
+  .up-row:first-child{border-top:none;}
+  .up-nm{font-size:13px;font-weight:800;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .up-fmt{font-size:10px;font-weight:800;color:var(--text-light);flex:0 0 auto;}
+  .up-dt{font-size:11.5px;font-weight:700;color:var(--text-muted);flex:0 0 auto;font-variant-numeric:tabular-nums;}
+  .up-badge{font-size:10px;font-weight:800;padding:4px 9px;border-radius:999px;flex:0 0 auto;min-width:86px;text-align:center;}
+  .up-badge.due{background:var(--c-neutral-bg);color:var(--c-neutral);}
+  .up-badge.soon{background:var(--c-warn-bg);color:var(--c-warn);}
+  .up-badge.over{background:var(--c-danger-bg);color:var(--c-danger);}
+  .up-empty{font-size:12.5px;color:var(--text-muted);padding:14px 2px;font-weight:600;}
+
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;}
+  .legend span{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--text-muted);}
+  .legend i{width:11px;height:11px;border-radius:3px;display:inline-block;}
+
+  .var{font-weight:800;font-variant-numeric:tabular-nums;}
+  .var.pos{color:var(--c-danger);} .var.neg{color:var(--c-info);} .var.zero{color:var(--c-neutral);}
+
+  /* outlet detail slide-over */
+  .drawer-ov{position:fixed;inset:0;background:rgba(8,30,22,.34);backdrop-filter:blur(3px);z-index:1400;
+    opacity:0;pointer-events:none;transition:opacity .2s;}
+  .drawer-ov.open{opacity:1;pointer-events:auto;}
+  .drawer{position:fixed;top:0;right:0;height:100vh;width:min(440px,100vw);background:var(--surface);z-index:1401;
+    box-shadow:-18px 0 50px rgba(5,30,20,.22);transform:translateX(100%);transition:transform .24s cubic-bezier(.4,0,.2,1);
+    display:flex;flex-direction:column;}
+  .drawer.open{transform:none;}
+  .drawer__head{padding:22px 24px 16px;border-bottom:1px solid var(--border);}
+  .drawer__head .x{position:absolute;top:18px;right:18px;width:32px;height:32px;border-radius:9px;border:1px solid var(--border);
+    background:var(--surface-2);display:flex;align-items:center;justify-content:center;color:var(--text-muted);}
+  .drawer__head .x:hover{background:#fff;color:var(--text);}
+  .drawer__head h2{margin:6px 0 8px;font-size:18px;font-weight:800;padding-right:38px;line-height:1.25;}
+  .drawer__tags{display:flex;flex-wrap:wrap;gap:6px;}
+  .drawer__body{padding:18px 24px 30px;overflow:auto;}
+  .dl{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border:1px solid var(--border);
+    border-radius:12px;overflow:hidden;margin-bottom:18px;}
+  .dl>div{background:var(--surface);padding:11px 14px;}
+  .dl dt{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-light);margin-bottom:3px;}
+  .dl dd{margin:0;font-size:13.5px;font-weight:700;}
+  .dl.dl-rows{grid-template-columns:1fr;}
+  .dl.dl-rows>div{display:flex;align-items:center;justify-content:space-between;gap:18px;}
+  .dl.dl-rows dt{margin-bottom:0;}
+  .dl.dl-rows dd{text-align:right;white-space:nowrap;}
+  .d-sec{margin-bottom:16px;}
+  .d-sec-h{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--green-dark);margin-bottom:9px;}
+  .loss-box{background:var(--c-danger-bg);border:1px solid #f3cfc8;border-radius:12px;padding:14px 16px;}
+  .loss-box.ok{background:var(--c-success-bg);border-color:#bfe6cb;}
+  .loss-box .ll{font-size:11px;font-weight:700;color:var(--text-muted);}
+  .loss-box .lv{font-size:22px;font-weight:800;letter-spacing:-.01em;margin-top:2px;}
+
+  /* financial assumptions editor */
+  .assume{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;}
+  .assume .fld label{display:block;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;
+    color:var(--text-light);margin-bottom:5px;}
+  .assume .fld input{width:100%;height:38px;border:1px solid var(--border);border-radius:10px;padding:0 12px;font:inherit;
+    font-size:13px;font-weight:600;background:var(--surface-2);}
+  .assume .fld input:focus{outline:none;border-color:var(--green);background:#fff;}
+  .save-row{display:flex;align-items:center;gap:12px;margin-top:16px;}
+  .save-note{font-size:11.5px;color:var(--text-muted);}
+  .saved-flash{font-size:12px;font-weight:700;color:var(--c-success);opacity:0;transition:opacity .2s;}
+  .saved-flash.show{opacity:1;}
+
+  /* decisions */
+  .insight{display:flex;gap:14px;padding:15px 16px;border:1px solid var(--border);border-radius:14px;background:var(--surface);
+    box-shadow:var(--shadow-sm);margin-bottom:12px;}
+  .insight .ico{width:38px;height:38px;border-radius:11px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;}
+  .insight .ico svg{width:19px;height:19px;}
+  .insight h4{margin:0 0 3px;font-size:13.5px;font-weight:800;}
+  .insight p{margin:0;font-size:12.5px;color:var(--text-muted);line-height:1.5;}
+  .insight .mini{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;}
+  .banner{background:linear-gradient(120deg,var(--green-dark),#0a604a);color:#fff;border-radius:var(--radius);
+    padding:20px 24px;margin-bottom:20px;box-shadow:var(--shadow-lg);display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;}
+  .banner h2{margin:0 0 4px;font-size:17px;font-weight:800;}
+  .banner p{margin:0;font-size:12.5px;color:#cdeede;max-width:560px;line-height:1.55;}
+  .banner .bnum{text-align:right;}
+  .banner .bnum .v{font-size:26px;font-weight:800;line-height:1;}
+  .banner .bnum .l{font-size:11px;color:#bfe4d2;margin-top:3px;}
+
+  .note{font-size:11.5px;color:var(--text-muted);background:var(--surface-2);border:1px dashed var(--border-strong);
+    border-radius:10px;padding:10px 13px;margin-top:4px;line-height:1.5;}
+  .rep-tag{background:#FEF3C0;color:#9A6B00;}
+  .ph-tag{background:var(--c-warn-bg);color:#b07d12;}
+
+  .menutoggle{display:none;}
+  @media(max-width:860px){
+    .menutoggle{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;
+      border:1px solid var(--border);background:var(--surface-2);color:var(--text);}
+    .grid3{grid-template-columns:1fr;}
+  }
+
+  /* ===================== MOONSHOT SHELL ===================== */
+  .shell{display:block;}
+  /* floating rounded island (moonshot) */
+  .sidebar{width:244px;background:linear-gradient(180deg,#0a5b45,#08493a);color:#bcd6c9;display:flex;flex-direction:column;position:fixed;inset:12px auto 12px 12px;height:auto;border-radius:26px;box-shadow:0 18px 50px rgba(0,0,0,.28);z-index:1500;transition:transform .28s ease;}
+  .sidebar__brand{padding:26px 20px 16px;display:flex;flex-direction:column;align-items:center;}
+  .sidebar__brand img{width:140px;max-width:78%;height:auto;display:block;}
+  .sidebar__title{margin-top:9px;width:140px;max-width:78%;text-align:center;font-size:13px;font-weight:700;letter-spacing:.22em;color:#eaf6ee;}
+  .sidebar__nav{flex:1;overflow-y:auto;padding:8px 14px 16px;}
+  .sidebar .navitem{display:flex;align-items:center;gap:12px;padding:11px 16px;border-radius:999px;border:none;background:none;width:100%;text-align:left;color:#bcd6c9;font-size:13.5px;font-weight:500;margin-bottom:4px;transition:background .2s,color .2s,transform .35s cubic-bezier(.34,1.56,.64,1);cursor:pointer;}
+  .sidebar .navitem svg{width:19px;height:19px;flex-shrink:0;}
+  /* zoom-in on hover */
+  .sidebar .navitem:hover{background:rgba(255,255,255,.10);color:#fff;transform:scale(1.05);}
+  .sidebar .navitem.active,.sidebar .navitem.active:hover{background:rgba(255,255,255,.16);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-weight:700;transform:none;box-shadow:0 0 0 1px rgba(255,255,255,.20),0 10px 26px rgba(0,0,0,.30);animation:navBounce .5s cubic-bezier(.34,1.56,.64,1);}
+  @keyframes navBounce{0%{transform:scale(.9);}55%{transform:scale(1.05);}100%{transform:scale(1);}}
+  .sidebar__footer{padding:12px 14px 16px;border-top:1px solid rgba(255,255,255,.12);}
+  .shell .main{margin-left:256px;height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+  .shell .main>.topbar{flex:0 0 auto;}
+  .shell .main>.content{flex:1;overflow-y:auto;}
+  .backdrop{display:none;position:fixed;inset:0;background:rgba(8,30,22,.4);z-index:1400;}
+  .backdrop.open{display:block;}
+  @media(max-width:1024px){
+    .sidebar{inset:0 auto 0 0;height:100vh;width:256px;border-radius:0;transform:translateX(-100%);box-shadow:0 20px 60px rgba(5,30,20,.4);}
+    .sidebar.open{transform:translateX(0);}
+    .shell .main{margin-left:0;}
+    .menutoggle{display:inline-flex !important;}
+  }
+
+  /* tools menu */
+  .tools-wrap{position:relative;}
+  .tools-menu{position:absolute;left:6px;right:6px;bottom:58px;background:#fff;border:1px solid var(--border);border-radius:14px;
+    box-shadow:0 18px 44px rgba(5,30,20,.32);padding:6px;opacity:0;transform:translateY(8px);pointer-events:none;transition:.16s;z-index:70;}
+  .tools-menu.open{opacity:1;transform:none;pointer-events:auto;}
+  .tools-menu button{display:flex;align-items:center;gap:10px;width:100%;border:none;background:none;text-align:left;padding:10px 12px;
+    border-radius:9px;font:inherit;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;}
+  .tools-menu button:hover{background:var(--green-50);color:var(--green-dark);}
+  .tools-menu svg{width:16px;height:16px;}
+
+  /* ---- view-only (shared link) mode ---- */
+  body.viewonly .hide-ro{display:none !important;}
+  body.viewonly #detail-ov .modal__footer{display:none;}
+  .ro-badge{display:inline-flex;align-items:center;gap:8px;height:48px;box-sizing:border-box;padding:0 20px;
+    border-radius:999px;background:var(--green-50);border:1px solid var(--green-200);color:var(--green-dark);
+    font-size:12.5px;font-weight:800;letter-spacing:.01em;white-space:nowrap;box-shadow:var(--shadow-sm);}
+  .ro-badge svg{width:16px;height:16px;flex:0 0 auto;}
+  .ro-gate{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:24px;
+    background:var(--bg);text-align:center;}
+  .ro-gate .box{max-width:400px;}
+  .ro-gate h2{margin:0 0 8px;font-size:19px;}
+  .ro-gate p{margin:0;font-size:13.5px;color:var(--text-muted);line-height:1.6;}
+  .ro-gate .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--green-100);
+    border-top-color:var(--green);animation:roSpin .8s linear infinite;margin:0 auto 16px;}
+  @keyframes roSpin{to{transform:rotate(360deg);}}
+
+  /* ---- share link modal ---- */
+  .sh-tabs{display:flex;flex-direction:column;gap:9px;margin:4px 0 6px;}
+  .sh-tab{display:flex;align-items:center;gap:11px;padding:11px 14px;border:1px solid var(--border);border-radius:12px;
+    cursor:pointer;transition:border-color .14s,background .14s;background:var(--surface);}
+  .sh-tab:hover{border-color:var(--green-200);background:var(--green-50);}
+  .sh-tab.on{border-color:var(--green);background:var(--green-50);}
+  .sh-ck{width:19px;height:19px;border-radius:6px;border:1.8px solid var(--border-strong);flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;color:#fff;transition:background .14s,border-color .14s;}
+  .sh-ck svg{width:12px;height:12px;opacity:0;transition:opacity .14s;}
+  .sh-tab.on .sh-ck{background:var(--green);border-color:var(--green);}
+  .sh-tab.on .sh-ck svg{opacity:1;}
+  .sh-tt{font-size:13px;font-weight:800;color:var(--text);}
+  .sh-ts{display:block;font-size:11px;font-weight:600;color:var(--text-muted);margin-top:1px;}
+  .sh-link{display:flex;gap:8px;margin-top:6px;}
+  .sh-link input{flex:1;min-width:0;height:40px;border:1px solid var(--border);border-radius:10px;padding:0 13px;
+    font:inherit;font-size:12.5px;background:var(--surface-2);color:var(--text);}
+  .sh-note{font-size:11.5px;color:var(--text-muted);font-weight:600;line-height:1.55;margin:12px 0 0;}
+  .sh-hint{font-size:11.5px;color:var(--green-dark);font-weight:700;line-height:1.5;margin:10px 0 0;display:none;}
+  .sh-hint.on{display:block;}
+  #sh-note{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:12px;background:var(--surface);
+    padding:10px 12px;font:inherit;font-size:13px;color:var(--text);resize:vertical;min-height:56px;line-height:1.5;}
+  #sh-note:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px var(--green-50);}
+  .sh-err{font-size:12px;font-weight:700;color:var(--c-danger);margin:10px 0 0;}
+
+  /* manage shared links */
+  .mg-row{border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:11px;background:var(--surface);}
+  .mg-row.off{background:var(--surface-2);}
+  .mg-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:7px;}
+  .mg-tabs{font-size:13px;font-weight:800;color:var(--text);}
+  .mg-state{font-size:9.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px;}
+  .mg-state.on{background:var(--green-50);border:1px solid var(--green-200);color:var(--green-dark);}
+  .mg-state.off{background:#fdeeee;border:1px solid #f6cccc;color:var(--c-danger);}
+  .mg-when{margin-left:auto;font-size:11px;font-weight:700;color:var(--text-muted);white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .mg-note{font-size:12.5px;font-weight:600;color:var(--text);line-height:1.5;margin:0 0 8px;}
+  .mg-note.none{color:var(--text-muted);font-style:italic;font-weight:600;}
+  .mg-by{font-size:11px;font-weight:700;color:var(--text-muted);margin:0 0 10px;}
+  .mg-url{display:flex;gap:8px;margin-bottom:10px;}
+  .mg-url input{flex:1;min-width:0;height:34px;border:1px solid var(--border);border-radius:9px;padding:0 11px;
+    font:inherit;font-size:11.5px;background:var(--surface-2);color:var(--text-muted);}
+  .mg-acts{display:flex;gap:8px;flex-wrap:wrap;}
+  .mg-acts .btn{height:33px;padding:0 14px;font-size:12px;}
+  .mg-empty{font-size:13px;color:var(--text-muted);font-weight:600;padding:16px 2px;text-align:center;}
+
+  /* year switcher */
+  /* segmented year control (Select year / All years / Year range) — pill height matches the profile pill */
+  .yearbar{display:inline-flex;align-items:center;gap:3px;height:48px;box-sizing:border-box;background:#fff;border:1px solid var(--border);border-radius:999px;padding:0 7px;box-shadow:var(--shadow-sm);}
+  .yb-seg{border:none;background:none;cursor:pointer;color:#74948a;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;height:34px;display:inline-flex;align-items:center;padding:0 15px;border-radius:999px;white-space:nowrap;transition:color .14s,background .14s;}
+  .yb-seg:hover{color:var(--green-dark);}
+  /* active All-years button = same height as the year pill / range pills */
+  .yb-seg.active{background:#14633a;color:#fff;}
+  .yb-single{display:inline-flex;align-items:center;gap:4px;}
+  .yb-yearpill{background:#14633a;color:#fff;font-size:13px;font-weight:800;letter-spacing:.02em;height:34px;display:inline-flex;align-items:center;padding:0 20px;border-radius:999px 4px 4px 999px;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  /* stacked up/down navigation (matches uploaded design) */
+  .yb-arrows{display:flex;flex-direction:column;gap:3px;}
+  .yb-arrows button{width:30px;height:15.5px;border:none;background:#14633a;color:#bfe3c9;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .12s,color .12s;padding:0;}
+  /* inner (left) corners match the year pill's right corners (4px); outer corners are the pill caps */
+  .yb-arrows button:first-child{border-radius:4px 12px 4px 4px;}
+  .yb-arrows button:last-child{border-radius:4px 4px 12px 4px;}
+  .yb-arrows button:hover{background:#0f523d;color:#fff;}
+  .yb-arrows button:disabled{opacity:.45;cursor:default;background:#14633a;color:#bfe3c9;}
+  .yb-arrows svg{width:10px;height:10px;}
+  .yb-range{display:inline-flex;align-items:center;gap:9px;}
+  /* range year dropdown — custom, system-matched, 5 visible rows then scroll */
+  .yb-rsel{position:relative;display:inline-flex;}
+  .yb-rsel-btn{background:#14633a;color:#fff;font:inherit;font-size:13px;font-weight:800;letter-spacing:.02em;height:34px;display:inline-flex;align-items:center;gap:7px;padding:0 13px 0 16px;border:none;border-radius:999px;cursor:pointer;font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .yb-rsel-btn .chev{width:12px;height:12px;flex:0 0 auto;transition:transform .18s;}
+  .yb-rsel.open .yb-rsel-btn .chev{transform:rotate(180deg);}
+  .yb-rsel-list{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 6px);background:#fff;border:1px solid var(--green-200);border-radius:13px;box-shadow:0 16px 34px rgba(5,30,20,.18);padding:5px;z-index:60;display:none;max-height:184px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;}
+  .yb-rsel.open .yb-rsel-list{display:block;}
+  .yb-rsel-list button{display:block;width:100%;min-width:86px;text-align:center;border:none;background:none;padding:8px 18px;font:inherit;font-size:13px;font-weight:700;color:var(--text);cursor:pointer;white-space:nowrap;border-radius:9px;font-variant-numeric:tabular-nums;transition:background .1s,color .1s;}
+  .yb-rsel-list button:hover{background:var(--green-50);color:var(--green-dark);}
+  .yb-rsel-list button.sel{background:#14633a;color:#fff;}
+  .yb-rsel-list::-webkit-scrollbar{display:none;width:0;height:0;}
+  .yb-to{color:#74948a;font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;}
+  @media(max-width:980px){ .yearbar{gap:0;padding:4px 5px;} .yb-seg{padding:0 10px;letter-spacing:.04em;} }
+
+  /* ===================== MODALS ===================== */
+  .modal-ov{position:fixed;inset:0;z-index:100;background:rgba(6,24,18,.58);
+    -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;
+    padding:28px 28px 28px 284px;opacity:0;pointer-events:none;transition:opacity .18s;}
+  .modal-ov.open{opacity:1;pointer-events:auto;}
+  .modal{background:var(--surface);border-radius:18px;width:100%;max-height:92vh;display:flex;flex-direction:column;
+    overflow:hidden;box-shadow:0 30px 70px rgba(5,30,20,.32);transform:translateY(8px) scale(.99);transition:transform .18s;}
+  .modal-ov.open .modal{transform:none;}
+  .modal__header{padding:18px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;flex-shrink:0;}
+  .modal__header h3{margin:0;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .modal__header p{margin:2px 0 0;font-size:12px;color:var(--text-muted);}
+  .modal__close{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text-muted);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:all .15s;}
+  .modal__close:hover{color:var(--c-danger);border-color:var(--c-danger);}
+  .modal__body{padding:22px 24px;overflow-y:auto;flex:1;}
+  .modal__footer{padding:14px 24px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;justify-content:flex-end;flex-shrink:0;}
+  @media(max-width:1024px){.modal-ov{padding-left:28px;}}
+  /* PPTX export modal — let the year dropdown escape the modal box */
+  #pptx-ov .modal.pptx-modal{overflow:visible;}
+  #pptx-ov .modal__body{overflow:visible;}
+  #pptx-year .fsel-list{max-height:340px;}
+  .pptx-choices{display:flex;flex-direction:column;gap:12px;margin-top:20px;}
+  .pptx-choice{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--surface-2);
+    border:1px solid var(--border);border-radius:14px;padding:14px 16px;cursor:pointer;font:inherit;color:var(--text);
+    transition:border-color .15s,background .15s,box-shadow .15s,transform .06s;}
+  .pptx-choice:hover{border-color:var(--green);background:var(--green-50);box-shadow:0 8px 22px rgba(9,82,63,.10);}
+  .pptx-choice:active{transform:translateY(1px);}
+  .pptx-choice:disabled{opacity:.6;cursor:default;transform:none;box-shadow:none;}
+  .pptx-choice .pc-ic{flex:0 0 auto;width:42px;height:42px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+    background:var(--green-dark);color:#fff;}
+  .pptx-choice .pc-ic--alt{background:var(--green);}
+  .pptx-choice .pc-ic svg{width:20px;height:20px;}
+  .pptx-choice .pc-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .pptx-choice .pc-txt strong{font-size:14px;font-weight:800;color:var(--text);}
+  .pptx-choice .pc-txt span{font-size:11.5px;color:var(--text-muted);line-height:1.35;}
+  .pptx-choice .pc-go{flex:0 0 auto;color:var(--text-muted);transition:transform .15s,color .15s;}
+  .pptx-choice .pc-go svg{width:18px;height:18px;}
+  .pptx-choice:hover .pc-go{color:var(--green);transform:translateX(2px);}
+
+  .btn--ghost{background:var(--surface-2);border:1px solid var(--border);color:var(--text);}
+  .btn--ghost:hover{border-color:var(--green);color:var(--green);background:var(--green-50);}
+  .btn--danger{background:#fdecea;border:1px solid #f3cfc8;color:#c0392b;}
+  .btn--danger:hover{background:#c0392b;color:#fff;border-color:#c0392b;}
+
+  /* form */
+  .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;}
+  .fgrid .full{grid-column:1/-1;}
+  .ff label{display:block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--text-light);margin-bottom:5px;}
+  .ff input,.ff select,.ff textarea{width:100%;height:42px;border:1px solid var(--border);border-radius:10px;padding:0 12px;font:inherit;font-size:13.5px;font-weight:600;background:var(--surface-2);color:var(--text);}
+  .ff textarea{height:auto;min-height:74px;padding:10px 12px;resize:vertical;line-height:1.5;}
+  .ff input:focus,.ff select:focus,.ff textarea:focus{outline:none;border-color:var(--green);background:#fff;}
+  .form-sec{font-size:12px;font-weight:800;color:var(--green-dark);text-transform:uppercase;letter-spacing:.06em;margin:22px 0 13px;padding-bottom:7px;border-bottom:1px dashed var(--border-strong);}
+  .form-sec:first-child{margin-top:0;}
+  .auto-pill{display:inline-flex;align-items:center;height:42px;gap:6px;font-size:13px;font-weight:800;padding:0 14px;border-radius:10px;background:var(--green-50);color:var(--green-dark);border:1px solid var(--green-200);}
+  .msg{display:none;margin-top:16px;font-size:12.5px;border-radius:10px;padding:10px 13px;font-weight:600;}
+  .msg.err{display:block;background:var(--c-danger-bg);color:#c0392b;border:1px solid #f3cfc8;}
+  .msg.okay{display:block;background:var(--c-success-bg);color:var(--green-dark);border:1px solid #bfe6cb;}
+  @media(max-width:620px){.fgrid{grid-template-columns:1fr;}}
+
+  /* multi-select bar */
+  .selbar{position:fixed;left:calc(50% + 128px);bottom:24px;transform:translateX(-50%) translateY(20px);z-index:90;
+    display:flex;align-items:center;gap:12px;background:#0e3b2c;color:#fff;border-radius:999px;padding:10px 12px 10px 20px;
+    box-shadow:0 18px 44px rgba(5,30,20,.45);opacity:0;pointer-events:none;transition:.2s;}
+  .selbar.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0);}
+  .selbar .selcount{font-size:13px;font-weight:700;}
+  .selbar button{border:none;border-radius:999px;padding:8px 15px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;}
+  .selbar .del{background:#ff5d73;color:#fff;} .selbar .del:disabled{opacity:.45;cursor:default;}
+  .selbar .cancel{background:rgba(255,255,255,.16);color:#fff;}
+  .sel-check{width:17px;height:17px;cursor:pointer;accent-color:var(--green);}
+  @media(max-width:1024px){.selbar{left:50%;}}
+
+  /* ============ match-system overrides ============ */
+  .shell .main>.topbar{background:transparent;border-bottom:none;box-shadow:none;padding:22px 30px 4px;max-width:1280px;}
+  .btn{border-radius:999px;}
+  .field-sel,.search{border-radius:999px;}
+  .field-sel{padding:0 16px;}
+  /* edit-profile: centre between the island and the right edge, match scrim + pill buttons */
+  #kt-edit-ov{background:rgba(6,24,18,.5);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);padding-left:284px;}
+  .kt-ov .kt-btn{border-radius:999px;}
+  @media(max-width:1024px){ #kt-edit-ov{padding-left:24px;} }
+  /* in-system confirm */
+  .confirm-modal{max-width:430px;}
+  .confirm-modal .modal__body{padding:26px 26px 6px;}
+  .confirm-modal h3{margin:0 0 8px;font-size:18px;font-weight:800;}
+  .confirm-modal p{margin:0;font-size:13.5px;color:var(--text-muted);line-height:1.55;}
+  /* toast */
+  .app-toast{position:fixed;left:calc(50% + 128px);bottom:26px;transform:translateX(-50%) translateY(14px);z-index:1600;
+    padding:13px 22px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;opacity:0;pointer-events:none;max-width:90vw;
+    text-align:center;box-shadow:0 18px 44px rgba(5,30,20,.4);transition:opacity .26s,transform .26s;}
+  .app-toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  .app-toast.okay{background:#1f7a47;} .app-toast.err{background:#c0392b;}
+  @media(max-width:1024px){ .app-toast{left:50%;} }
+
+  /* ---- date field + calendar ---- */
+  .datefield{position:relative;}
+  .datefield input{width:100%;cursor:pointer;padding-right:38px;}
+  .datefield>svg{position:absolute;right:13px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--text-muted);pointer-events:none;}
+  .ho-row{margin:16px 0 4px;}
+  .ho-row>label{display:block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--text-light);margin-bottom:6px;}
+  .ho-field input{height:52px;font-size:17px;font-weight:800;letter-spacing:.01em;color:var(--green-dark);}
+  .cal-pop{position:fixed;z-index:1700;width:284px;display:flex;flex-direction:column;gap:10px;opacity:0;transform:translateY(6px);pointer-events:none;transition:.14s;}
+  .cal-pop.open{opacity:1;transform:none;pointer-events:auto;}
+  .cal-card{background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 50px rgba(5,30,20,.28);padding:12px;}
+  /* offset-from-planned panel — its own card, same radius, sitting above the calendar */
+  .cal-off{background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 20px 50px rgba(5,30,20,.28);padding:11px 12px;}
+  .cal-off-t{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);margin-bottom:8px;}
+  .cal-off-r{display:flex;align-items:center;gap:7px;}
+  .cal-sign{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:2px;flex:0 0 auto;}
+  .cal-sign button{display:flex;align-items:center;justify-content:center;padding:0;border:none;background:none;width:26px;height:26px;border-radius:7px;font:inherit;font-size:14px;font-weight:800;line-height:1;color:var(--text-muted);cursor:pointer;transition:background .14s,color .14s;}
+  .cal-sign button.on{background:var(--green-dark);color:#fff;}
+  .cal-off-r input{flex:1;min-width:0;width:100%;height:32px;border:1px solid var(--border);border-radius:9px;background:var(--surface);
+    padding:0 9px;font:inherit;font-size:12.5px;font-weight:700;color:var(--text);text-align:center;}
+  .cal-off-r input::placeholder{color:var(--text-light);opacity:.55;font-weight:600;}
+  .cal-off-r input:focus::placeholder{color:transparent;}                      /* hide the sample "0" once focused */
+  .cal-off-r input:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px var(--green-50);}
+  .cal-off-r input::-webkit-outer-spin-button,.cal-off-r input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+  .cal-calc{flex:0 0 auto;height:32px;padding:0 12px;border:none;border-radius:9px;background:var(--green);color:#fff;font:inherit;font-size:11.5px;font-weight:800;cursor:pointer;transition:background .14s;}
+  .cal-calc:hover{background:var(--green-dark);}
+  .cal-calc:disabled{background:var(--border);color:var(--text-light);cursor:default;}
+  .cal-off-h{margin-top:7px;font-size:9px;font-weight:600;color:var(--text-light);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .cal-off-h b{color:var(--green-dark);font-weight:800;}
+  .cal-off-h.err{color:var(--c-danger);}
+  .cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;}
+  .cal-title{font-size:13.5px;font-weight:800;color:var(--text);}
+  .cal-nav{width:30px;height:30px;border-radius:9px;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-size:17px;line-height:1;color:var(--green-dark);display:flex;align-items:center;justify-content:center;}
+  .cal-nav:hover{background:var(--green);color:#fff;border-color:var(--green);}
+  .cal-dow{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:5px;}
+  .cal-dow span{text-align:center;font-size:9.5px;font-weight:800;color:var(--text-light);text-transform:uppercase;}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;}
+  .cal-empty{height:32px;}
+  .cal-day{height:32px;border:none;background:none;border-radius:8px;font:inherit;font-size:12.5px;font-weight:600;color:var(--text);cursor:pointer;}
+  .cal-day:hover{background:var(--green-50);color:var(--green-dark);}
+  .cal-day.today{box-shadow:inset 0 0 0 1.5px var(--green-200);}
+  .cal-day.sel{background:var(--green-dark);color:#fff;}
+  .cal-foot{display:flex;justify-content:space-between;margin-top:9px;padding-top:9px;border-top:1px solid var(--border);}
+  .cal-foot button{border:none;background:none;font:inherit;font-size:12px;font-weight:700;color:var(--green-dark);cursor:pointer;padding:5px 9px;border-radius:7px;}
+  .cal-foot button:hover{background:var(--green-50);}
+
+  /* handover callout in detail modal */
+  .ho-callout{background:var(--green-50);border:1px solid var(--green-200);border-radius:12px;padding:14px 16px;margin-bottom:16px;}
+  .ho-callout dt{font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--green-dark);margin-bottom:3px;}
+  .ho-callout dd{margin:0;font-size:20px;font-weight:800;color:var(--text);}
+
+  /* placeholder card (Trends / Decision Support) */
+  .placeholder-card{background:var(--surface);border:1.5px dashed var(--border-strong);border-radius:18px;padding:64px 30px;min-height:calc(100vh - 210px);text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;box-shadow:var(--shadow-sm);}
+  .placeholder-card svg{width:46px;height:46px;color:var(--green-200);}
+  .placeholder-card h3{margin:0;font-size:19px;font-weight:800;}
+  .placeholder-card p{margin:0;font-size:13.5px;color:var(--text-muted);max-width:430px;line-height:1.6;}
+
+  /* ===== outlets page: fixed card, only the list scrolls ===== */
+  .content.lock{overflow:hidden;padding-top:12px;padding-bottom:16px;}   /* outlets card: balanced gap above (from header) and below (from screen) */
+  #v-outlets.show{display:flex;flex-direction:column;height:100%;box-sizing:border-box;}
+  .outlets-card{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow-sm);}
+  .ocard-top{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border);}
+  .ofilters{display:flex;align-items:center;gap:10px;flex:1;min-width:0;}
+  .ofilters .search{flex:1;min-width:140px;max-width:300px;}
+  .otools{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+  .outlets-scroll{flex:1;min-height:0;overflow-y:auto;padding:0 6px;}
+  .outlets-scroll .tbl thead th{position:sticky;top:0;background:var(--surface);z-index:3;box-shadow:inset 0 -1px 0 var(--border);}
+  .tbl th.tc,.tbl td.tc{text-align:center;}   /* centred columns: Format, Variance */
+  .tbl th.tr,.tbl td.tr{text-align:right;padding-right:28px;}   /* right-indented: Planned open, Actual/Adjusted */
+  .ocount{margin:14px 12px 18px;font-size:12.5px;color:var(--text-muted);text-align:center;}
+
+  /* custom dropdown (expands the button downward) */
+  .csel{position:relative;}
+  .csel-btn{display:inline-flex;align-items:center;gap:9px;height:38px;padding:0 14px;border:1px solid var(--border);background:var(--surface);border-radius:999px;font:inherit;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;box-shadow:var(--shadow-sm);white-space:nowrap;transition:border-color .14s;}
+  .csel-btn:hover{border-color:var(--green-200);}
+  .csel-btn .chev{width:13px;height:13px;color:var(--text-muted);transition:transform .18s;}
+  .csel.open .csel-btn{border-color:var(--green-200);box-shadow:none;}
+  .csel.open .csel-btn .chev{transform:rotate(180deg);}
+  .csel-list{position:absolute;left:0;top:calc(100% + 6px);min-width:100%;background:var(--surface);border:1px solid var(--green-200);border-radius:14px;box-shadow:0 16px 34px rgba(5,30,20,.16);overflow:hidden;z-index:30;display:none;}
+  .csel-list-right{left:auto;right:0;}
+  .csel-icon .csel-list{border:1px solid var(--green-200);border-radius:14px;top:calc(100% + 6px);}
+  .csel.open .csel-list{display:block;}
+  .csel-list button{display:block;width:100%;text-align:left;border:none;background:none;padding:9px 15px;font:inherit;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;white-space:nowrap;}
+  .csel-list button:hover{background:var(--green-50);color:var(--green-dark);}
+  .csel-list button.sel{background:var(--green-50);color:var(--green-dark);}
+  .csel-icon .csel-btn{padding:0;width:38px;justify-content:center;}
+  .csel-icon .csel-btn svg{width:17px;height:17px;color:var(--green-dark);}
+  .csel-icon.open .csel-btn{border-radius:14px;border-bottom-color:var(--green-200);}
+
+  /* list / card view toggle */
+  .mwside{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:3px;flex:0 0 auto;}
+  .mwside[hidden]{display:none;}
+  .mwside .mws{border:none;background:none;border-radius:999px;padding:7px 15px;font:inherit;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--text-muted);cursor:pointer;white-space:nowrap;transition:background .16s,color .16s;}
+  .mwside .mws[data-side="actual"].on{background:var(--green);color:#fff;}
+  .mwside .mws[data-side="planned"].on{background:#8a938d;color:#fff;}
+  .viewtoggle{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:3px;}
+  .viewtoggle .vt{width:36px;height:32px;border:none;background:none;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--text-muted);cursor:pointer;transition:all .14s;}
+  .viewtoggle .vt svg{width:16px;height:16px;}
+  .viewtoggle .vt.on{background:var(--green-dark);color:#fff;}
+  /* Outlet Wise / Month Wise toggle */
+  .modewise{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:3px;flex:0 0 auto;}
+  .modewise .mw-tab{border:none;background:none;border-radius:999px;padding:8px 15px;font:inherit;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--text-muted);cursor:pointer;white-space:nowrap;transition:background .16s,color .16s;}
+  .modewise .mw-tab.on{background:var(--green-dark);color:#fff;}
+  /* Month-wise grouped view — 12 equal cards, 4 per row */
+  .mwrap{padding:16px;}
+  .mwrap[hidden]{display:none;}
+  .outlets-scroll.month{overflow-y:auto;}
+  .mw-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;animation:mwShrink .36s cubic-bezier(.34,1.08,.5,1) both;}
+  @media(max-width:1024px){.mw-grid{grid-template-columns:repeat(2,1fr);}}
+  @media(max-width:620px){.mw-grid{grid-template-columns:1fr;}}
+  @keyframes mwShrink{from{opacity:0;transform:scale(1.06)}to{opacity:1;transform:scale(1)}}
+  .mw-month{height:248px;display:flex;flex-direction:column;border:1px solid var(--border);border-radius:14px;background:var(--surface-2);overflow:hidden;}
+  .mw-month-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:#fff;background:var(--green-dark);padding:9px 13px;flex:0 0 auto;}
+  .mw-count{color:#bfe3c9;font-size:10px;font-weight:700;letter-spacing:.02em;text-transform:none;white-space:nowrap;}
+  .mw-body{flex:1;min-height:0;overflow-y:auto;padding:12px 13px;scrollbar-width:none;-ms-overflow-style:none;}
+  .mw-body::-webkit-scrollbar{display:none;width:0;height:0;}
+  .mw-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:8px;background:#fff;border:1px solid var(--border);margin-bottom:6px;cursor:pointer;}
+  .mw-item:last-child{margin-bottom:0;}
+  .mw-item-name{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .mw-status{font-size:9px;font-weight:800;white-space:nowrap;flex:0 0 auto;letter-spacing:.01em;}
+  .mw-status.ok{color:var(--c-success);} .mw-status.danger{color:var(--c-danger);} .mw-status.info{color:var(--c-info);} .mw-status.neutral{color:var(--c-neutral);}
+  .mw-item-when{font-size:9.5px;font-weight:800;white-space:nowrap;flex:0 0 auto;color:var(--text-muted);font-variant-numeric:tabular-nums;letter-spacing:.01em;}
+  .mw-empty{font-size:10.5px;color:var(--text-muted);padding:3px 2px;}
+
+  /* ============================================================
+     Timeline view — matched to the approved design artboards.
+     Palette (exact hex supplied by the client):
+       dark green  #115625   opened green #63BC47
+       blue (early)#3882C4   red (delay)  #BF1E2E
+       muted text  #5B7F6E   pending ring #A7A9AC
+     Compact sizing so ~4 cards read at once.
+     ============================================================ */
+  .tlwrap{padding:14px 10px 18px;margin:0 -6px;display:flex;flex-direction:column;gap:12px;background:#fff;min-height:100%;
+    animation:mwShrink .36s cubic-bezier(.34,1.08,.5,1) both;}
+  .tlwrap[hidden]{display:none;}
+  .tl-none{font-size:12.5px;color:#5B7F6E;padding:22px 4px;font-weight:600;}
+  #tl-sort .csel-btn > svg:first-child{width:15px;height:15px;color:var(--text-muted);flex:0 0 auto;}
+  #tl-sort .csel-label{font-weight:700;}
+  /* sort dropdown: divider + reverse-order toggle */
+  .csel-div{height:1px;background:var(--border);margin:5px 0;}
+  .csel-rev{display:flex !important;align-items:center;justify-content:space-between;gap:14px;}
+  .csel-rev .rev-sw{width:34px;height:19px;border-radius:999px;background:var(--border-strong);position:relative;
+    flex:0 0 auto;transition:background .16s;}
+  .csel-rev .rev-sw i{position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;
+    box-shadow:0 1px 2px rgba(0,0,0,.22);transition:left .16s;}
+  .csel-rev.on .rev-sw{background:var(--green);}
+  .csel-rev.on .rev-sw i{left:17px;}
+  .csel-rev.on{color:var(--green-dark);}
+
+  .tl-card{border-radius:18px;background:#fff;border:1px solid #EFEFEF;min-height:196px;box-sizing:border-box;
+    box-shadow:0 4px 16px rgba(17,40,29,.10), 0 1px 4px rgba(17,40,29,.05);
+    padding:18px 24px 15px;cursor:pointer;transition:box-shadow .18s,transform .18s;
+    display:flex;flex-direction:column;}
+  .tl-card:hover{box-shadow:0 8px 24px rgba(17,40,29,.15), 0 2px 6px rgba(17,40,29,.07);transform:translateY(-1px);}
+  .tl-chead{display:flex;align-items:center;gap:11px;margin-bottom:6px;}
+  .tl-cname{font-size:13px;font-weight:800;letter-spacing:-.005em;color:#000;text-transform:uppercase;line-height:1.1;}
+  .tl-cfmt{font-size:10px;font-weight:800;color:#5B7F6E;background:#D5EAD0;
+    padding:3px 9px;border-radius:7px;flex:0 0 auto;letter-spacing:.01em;}
+  .tl-chead .pill{margin-left:auto;flex:0 0 auto;}
+
+  .tl-ruler{position:relative;height:96px;flex:1 1 auto;}
+  .tl-track2{position:absolute;left:22px;right:22px;top:0;bottom:0;}
+  /* the rail: white groove with a soft drop shadow, exactly as the design */
+  .tl-line{position:absolute;top:44px;left:0;width:100%;height:11px;transform:translateY(-50%);
+    border-radius:999px;background:#fff;box-shadow:0 2px 6px rgba(17,40,29,.13), 0 0 0 1px rgba(17,40,29,.05);}
+  .tl-seg{position:absolute;top:0;height:100%;border-radius:999px;}
+  .tl-seg.green{background:#115625;}
+  .tl-seg.blue{background:#3882C4;}
+  .tl-seg.red{background:#BF1E2E;}
+  .tl-seg.grow{animation:tlGrow .8s cubic-bezier(.34,1.06,.5,1) both;transform-origin:left center;}
+  @keyframes tlGrow{from{transform:scaleX(0);}to{transform:scaleX(1);}}
+  /* month scale: on-bar gridline (blends so it shows on filled + empty bars) */
+  .tl-mtick{position:absolute;top:1px;bottom:1px;width:1px;background:#5f7268;opacity:.45;mix-blend-mode:multiply;
+    transform:translateX(-50%);z-index:1;pointer-events:none;}
+  /* tiny "APRIL 26'" marker above the bar, light grey, with a faint connector down to it */
+  .tl-mlbl{position:absolute;top:15px;transform:translateX(-50%);font-size:6.5px;font-weight:800;letter-spacing:.03em;
+    color:#B7BDB9;white-space:nowrap;text-align:center;line-height:1;pointer-events:none;z-index:1;}
+  .tl-mlbl i{display:block;width:1px;height:15px;background:#DEE2DF;margin:3px auto 0;}
+
+  .tl-dot{position:absolute;top:44px;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:50%;
+    background:#fff;display:flex;align-items:center;justify-content:center;z-index:2;box-sizing:border-box;
+    transition:transform .18s;}
+  .tl-dot img{width:17px;height:17px;display:block;}
+  .tl-dot svg{width:17px;height:17px;display:block;}
+  .tl-dot.done{border:3px solid #115625;}                        /* milestone reached */
+  .tl-dot.pending{border:3px solid #A7A9AC;}                     /* not reached yet */
+  .tl-dot.open{border:3px solid #63BC47;}                        /* the outlet has opened */
+  .tl-dot.open svg{color:#63BC47;}
+  .tl-dot.done svg{color:#115625;}
+  .tl-dot.pending svg{color:#A7A9AC;}
+  .tl-card:hover .tl-dot{transform:translate(-50%,-50%) scale(1.04);}
+
+  .tl-date{position:absolute;top:0;transform:translateX(-50%);font-size:10.5px;font-weight:800;
+    font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap;color:#A7A9AC;}
+  .tl-date.done{color:#115625;} .tl-date.open{color:#63BC47;}
+
+  .tl-label{position:absolute;top:66px;transform:translateX(-50%);text-align:center;width:84px;}
+  .tl-ltitle{font-size:9.5px;font-weight:800;line-height:1.12;color:#5B7F6E;display:block;}
+  .tl-label.done .tl-ltitle{color:#115625;}
+  .tl-label.open .tl-ltitle{color:#63BC47;}
+  .tl-solo{position:absolute;left:50%;top:44px;transform:translate(-50%,-50%);}
+
+  .tl-foot{display:flex;align-items:center;gap:9px;flex-wrap:nowrap;margin-top:0;padding-top:13px;
+    border-top:1px solid #ECECEC;font-size:11px;font-weight:700;font-style:italic;color:#5B7F6E;white-space:nowrap;}
+  .tl-fdur{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-right:6px;}
+  .tl-foot b{font-weight:800;font-style:italic;color:#1d2b24;}
+  .tl-fstat{margin-left:auto;display:flex;align-items:center;gap:9px;flex:0 0 auto;}
+  .tl-fpill{padding:3px 12px;border-radius:999px;font-size:11px;font-weight:800;font-style:italic;white-space:nowrap;}
+  .tl-fpill.late{background:#FAE9E6;color:#BF1E2E;}
+  .tl-fpill.early{background:#E9F3FC;color:#3882C4;}
+  .tl-fpill.ontime{background:#ECFFEB;color:#63BC47;}
+
+  /* blank state — no handover date yet */
+  .tl-ruler-blank{height:34px;}
+  .tl-ruler-blank .tl-line{top:17px;}
+  .tl-need{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:11.5px;font-weight:700;color:#5B7F6E;}
+  .tl-need svg{width:14px;height:14px;stroke:#b98a1e;flex:0 0 auto;}
+  .tl-empty-track{font-size:11.5px;color:#5B7F6E;font-weight:600;padding:4px 0 8px;}
+  @media(max-width:760px){
+    .tl-card{padding:12px 15px 10px;border-radius:16px;}
+    .tl-track2{left:18px;right:18px;}
+    .tl-cname{font-size:13px;} .tl-date{font-size:10px;} .tl-ltitle{font-size:9.5px;}
+    .tl-dot{width:34px;height:34px;border-width:2.5px;} .tl-dot img,.tl-dot svg{width:17px;height:17px;}
+    .tl-label{width:82px;} .tl-foot,.tl-fpill{font-size:11.5px;}
+  }
+
+  /* Table view — a compact spreadsheet of every outlet */
+  .tvwrap{padding:16px 10px 16px;}                             /* top gap + left/right aligned with the toolbar above */
+  .tvwrap[hidden]{display:none;}
+  .tv-none{font-size:12.5px;color:var(--text-muted);padding:22px 12px;font-weight:600;}
+  .tbl.tv-tbl{border-collapse:separate;border-spacing:0;border:1px solid var(--border-strong);border-radius:14px;}
+  .tv-tbl th,.tv-tbl td{font-size:12.5px;white-space:nowrap;padding:11px 16px;
+    border-right:1px solid var(--border);border-bottom:1px solid var(--border);}
+  .tv-tbl th:last-child,.tv-tbl td:last-child{border-right:none;}
+  /* sticky header — single box-shadow divider (no border) + own layer, so it never jitters on scroll */
+  .outlets-scroll .tv-tbl thead th{position:sticky;top:0;z-index:4;background:#eef3ef;border-bottom:none;
+    box-shadow:inset 0 -1.5px 0 var(--border-strong);transform:translateZ(0);}
+  .tv-tbl tbody tr:nth-child(even){background:#f6f8f6;}      /* zebra rows, like a spreadsheet */
+  .tv-tbl tbody tr:hover{background:var(--green-50);}
+  .tv-tbl tbody tr:last-child td{border-bottom:none;}
+  /* rounded outer corners */
+  .tv-tbl thead th:first-child{border-top-left-radius:13px;}
+  .tv-tbl thead th:last-child{border-top-right-radius:13px;}
+  .tv-tbl tbody tr:last-child td:first-child{border-bottom-left-radius:13px;}
+  .tv-tbl tbody tr:last-child td:last-child{border-bottom-right-radius:13px;}
+  .tv-tbl .tv-name{font-weight:800;color:var(--text);white-space:normal;}
+  .tv-tbl td b{font-weight:800;color:var(--text);}
+  .tv-tbl .tv-status{white-space:normal;font-size:11.5px;font-weight:700;font-style:italic;color:#5B7F6E;line-height:1.45;min-width:150px;}
+  .tv-pill{display:inline-block;margin-left:7px;padding:2px 11px;border-radius:999px;font-size:11.5px;font-weight:800;font-style:italic;white-space:nowrap;}
+  .tv-pill.late{background:#FAE9E6;color:#BF1E2E;}
+  .tv-pill.early{background:#E9F3FC;color:#3882C4;}
+  .tv-pill.ontime{background:#ECFFEB;color:#2FA24B;}
+  .tv-mut{color:var(--text-muted);font-style:normal;font-weight:700;}
+
+  /* card view */
+  .ocards{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:14px;padding:16px 12px;}
+  .ocards[hidden]{display:none;}
+  .tbl[hidden]{display:none;}
+  .ocard{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:15px 16px;cursor:pointer;transition:box-shadow .15s,border-color .15s;}
+  .ocard:hover{border-color:var(--green-200);box-shadow:0 10px 24px rgba(5,30,20,.1);}
+  .ocard .oc-name{font-size:14.5px;font-weight:800;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ocard .oc-meta{font-size:12px;color:var(--text-muted);margin-bottom:13px;}
+  .ocard .oc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+
+  /* ===== outlet form: card sections ===== */
+  .fcard{background:#eef2ef;border:1px solid var(--border-strong);border-radius:14px;padding:16px 18px;margin-bottom:16px;}
+  .fcard-h{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--green-dark);margin-bottom:14px;}
+  /* fields read as clean white surfaces on the tinted section */
+  .fcard .ff input,.fcard .ff textarea,.fcard .fsel-btn{background:#fff;}
+  .fgrid-3{grid-template-columns:1fr 1fr 1fr;}
+  @media(max-width:720px){ .fgrid-3{grid-template-columns:1fr;} }
+  .fsub{margin-top:15px;background:#fff;border:1px solid var(--border-strong);border-radius:12px;padding:14px 16px;}
+  .fsub .ff input,.fsub .ff .fsel-btn{background:var(--surface-2);}
+  .fsub .ff input:focus{background:#fff;}
+  .of-status{display:inline-flex;align-items:center;}
+  .of-status .pill{font-size:12px;}
+  /* read-only construction-day counter in the outlet form */
+  .cdays{height:42px;box-sizing:border-box;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);
+    padding:0 12px;display:flex;align-items:center;gap:8px;overflow:hidden;}
+  .cdays .cd-v{font-size:14px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .cdays.set{background:var(--green-50);border-color:var(--green-200);}
+  .cdays.set .cd-v{color:var(--green-dark);}
+  .cdays .cd-s{font-size:10.5px;font-weight:700;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* construction-day pill beside the actual-opening row in the detail popup */
+  .cd-pill{display:inline-flex;align-items:center;margin-left:9px;padding:2px 9px;border-radius:999px;
+    background:var(--green-50);border:1px solid var(--green-200);color:var(--green-dark);
+    font-size:10px;font-weight:800;letter-spacing:.02em;text-transform:none;white-space:nowrap;vertical-align:middle;}
+  /* form custom-select — system-matched, scrollable, no basic browser chrome */
+  .fsel{position:relative;}
+  .fsel-btn{width:100%;height:42px;display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--border);border-radius:10px;padding:0 12px;font:inherit;font-size:13.5px;font-weight:600;background:#fff;color:var(--text);cursor:pointer;text-align:left;transition:border-color .14s;}
+  .fsel-btn:hover{border-color:var(--green-200);}
+  .fsel-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .fsel-btn .chev{width:14px;height:14px;flex:0 0 auto;color:var(--text-muted);transition:transform .18s;}
+  .fsel.open .fsel-btn{border-color:var(--green);}
+  .fsel.open .fsel-btn .chev{transform:rotate(180deg);}
+  .fsel-list{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--green-200);border-radius:12px;box-shadow:0 16px 34px rgba(5,30,20,.16);padding:5px;z-index:40;display:none;max-height:214px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-ms-overflow-style:none;}
+  .fsel--up .fsel-list{top:auto;bottom:calc(100% + 6px);}
+  .fsel.open .fsel-list{display:block;}
+  .fsel-list button{display:block;width:100%;text-align:left;border:none;background:none;padding:9px 13px;font:inherit;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;white-space:nowrap;border-radius:8px;font-variant-numeric:tabular-nums;transition:background .1s,color .1s;}
+  .fsel-list button:hover{background:var(--green-50);color:var(--green-dark);}
+  .fsel-list button.sel{background:var(--green-dark);color:#fff;}
+  .fsel-list::-webkit-scrollbar{display:none;width:0;height:0;}
+  .fsel-list button.fsel-none{font-style:italic;}
+  .fsel-label.fsel-none{font-style:italic;color:var(--text-muted);}
+</style>
+</head>
+<body>
+<div class="shell">
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar__brand">
+      <img src="assets/logo-full-white.png" alt="Keells">
+      <div class="sidebar__title">NEW OUTLETS</div>
+    </div>
+    <nav class="sidebar__nav" id="nav">
+      <button class="navitem active" data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg> Overview</button>
+      <button class="navitem" data-view="outlets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1-5h16l1 5"/><path d="M4 9v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M3 9h18"/><path d="M9 21v-6h6v6"/></svg> Outlets</button>
+      <button class="navitem" data-view="financials"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg> Financials</button>
+    </nav>
+    <div class="sidebar__footer">
+      <div class="tools-wrap">
+        <button class="navitem" id="tools-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg> Tools <svg viewBox="0 0 24 24" width="14" height="14" style="margin-left:auto" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></button>
+        <div class="tools-menu" id="tools-menu">
+          <button id="t-add" class="hide-ro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg> Add new outlet</button>
+          <button id="t-select" class="hide-ro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Select &amp; delete outlets</button>
+          <button id="t-share" class="hide-ro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg> Share (View Only)</button>
+          <button id="t-pptx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v12H4z"/><path d="M2 20h20"/><path d="M9 9h3.5a1.5 1.5 0 0 1 0 3H9V9v5"/></svg> Export quarterly PPTX</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="backdrop" id="backdrop"></div>
+
+  <!-- ===================== MAIN ===================== -->
+  <main class="main">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <button class="menutoggle" id="menutoggle"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <div class="ttl">
+          <h1 id="head-title">Overview</h1>
+          <p class="sub" id="head-sub">Live status of this year's new outlet openings.</p>
+        </div>
+      </div>
+      <div class="app-user">
+        <div class="yearbar" id="yearbar"></div>
+        <div class="userpill" id="userpill">
+        <button class="app-user-btn">
+          <span class="app-user-avatar" id="me-av"></span>
+          <span class="app-user-meta"><span class="app-user-name">User</span><span class="app-user-role">Team member</span></span>
+          <svg class="app-user-chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ============== DASHBOARD ============== -->
+      <section class="view show" id="v-dashboard">
+        <div class="stats" id="dash-stats"></div>
+        <div class="grid2">
+          <div class="chart-card">
+            <h3>Planned vs actual openings by month</h3>
+            <p class="csub">Outlets planned (grey) against those actually opened (green) in each FY month (April→March).</p>
+            <div class="chart-box tall"><canvas id="c-month"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <h3>Cumulative delivery pace</h3>
+            <p class="csub">Running total of openings through the year — the gap between the lines is how far the programme has drifted from plan.</p>
+            <div class="chart-box tall"><canvas id="c-pace"></canvas></div>
+          </div>
+        </div>
+        <div class="grid2" style="margin-top:18px">
+          <div class="chart-card">
+            <h3>Outlets by store format</h3>
+            <p class="csub">Count of outlets per format tier.</p>
+            <div class="chart-box"><canvas id="c-format"></canvas></div>
+          </div>
+          <div class="chart-card">
+            <h3>Schedule variance spread</h3>
+            <p class="csub">How the outlets already opened landed against their planned dates.</p>
+            <div class="chart-box"><canvas id="c-spread"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============== OUTLETS ============== -->
+      <section class="view" id="v-outlets">
+        <div class="outlets-card">
+          <div class="ocard-top">
+            <div class="ofilters">
+              <div class="modewise" id="modewise">
+                <button class="mw-tab on" type="button" data-mode="outlet">Outlet Wise</button>
+                <button class="mw-tab" type="button" data-mode="month">Month Wise</button>
+                <button class="mw-tab" type="button" data-mode="timeline">Timeline</button>
+                <button class="mw-tab" type="button" data-mode="table">Table</button>
+              </div>
+              <div class="csel" id="cs-status" data-value="all">
+                <button class="csel-btn" type="button"><span class="csel-label">All statuses</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+                <div class="csel-list">
+                  <button data-value="all" class="sel">All statuses</button>
+                  <button data-value="ontrack">On track</button>
+                  <button data-value="delayed">Delayed</button>
+                  <button data-value="advanced">Advanced</button>
+                </div>
+              </div>
+              <div class="csel" id="cs-format" data-value="all">
+                <button class="csel-btn" type="button"><span class="csel-label">All formats</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+                <div class="csel-list"><button data-value="all" class="sel">All formats</button></div>
+              </div>
+              <input class="search" id="f-search" type="text" placeholder="Search outlet name…">
+            </div>
+            <div class="otools">
+              <div class="mwside" id="mwside" hidden>
+                <button class="mws on" type="button" data-side="planned">Planned</button>
+                <button class="mws" type="button" data-side="actual">Actual</button>
+              </div>
+              <div class="viewtoggle">
+                <button class="vt on" data-view-mode="list" title="List view" aria-label="List view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></button>
+                <button class="vt" data-view-mode="card" title="Card view" aria-label="Card view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+              </div>
+              <div class="csel csel-icon" id="cs-sort" data-value="plan">
+                <button class="csel-btn" type="button" title="Sort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5h10M11 9h6M11 13h3M4 16l3 3 3-3M7 19V5"/></svg></button>
+                <div class="csel-list csel-list-right">
+                  <button data-value="plan" class="sel">Planned date</button>
+                  <button data-value="name">Name (A–Z)</button>
+                  <button data-value="variance">Variance (high&rarr;low)</button>
+                  <button data-value="loss">Est. loss (high&rarr;low)</button>
+                  <button data-value="status">Status</button>
+                </div>
+              </div>
+              <div class="csel" id="tl-sort" data-value="handover" hidden>
+                <button class="csel-btn" type="button" title="Sort timelines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5h10M11 9h6M11 13h3M4 16l3 3 3-3M7 19V5"/></svg><span class="csel-label">Property handover</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
+                <div class="csel-list csel-list-right">
+                  <button data-value="handover" class="sel">Property handover</button>
+                  <button data-value="opened">Opened date</button>
+                  <button data-value="name">A &rarr; Z</button>
+                  <button data-value="progress">Progress</button>
+                  <div class="csel-div"></div>
+                  <button type="button" class="csel-rev" id="tl-rev"><span>Reverse order</span><span class="rev-sw"><i></i></span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="outlets-scroll" id="outlets-scroll">
+            <table class="tbl" id="outlet-table">
+              <thead><tr id="outlet-headrow">
+                <th>Outlet</th><th class="tc">Format</th><th class="tr">Planned open</th><th class="tr">Actual / Adjusted</th><th class="tc">Variance</th><th>Status</th>
+              </tr></thead>
+              <tbody id="outlet-rows"><tr><td colspan="6" class="empty">Loading outlets…</td></tr></tbody>
+            </table>
+            <div class="ocards" id="outlet-cards" hidden></div>
+            <div class="mwrap" id="outlet-month" hidden></div>
+            <div class="tlwrap" id="outlet-timeline" hidden></div>
+            <div class="tvwrap" id="outlet-tableview" hidden></div>
+            <p class="ocount" id="outlet-count"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============== FINANCIALS ============== -->
+      <section class="view" id="v-financials">
+        <div class="fin-top">
+          <div class="fkpi" id="fin-lost"></div>
+          <div class="fkpi" id="fin-gain"></div>
+          <div class="fkpi net" id="fin-net"></div>
+        </div>
+        <div class="panel fin-panel">
+          <div class="panel-head">
+            <div><h2>Revenue impact by outlet</h2></div>
+            <div class="csel csel-icon" id="fin-sort" data-value="impact">
+              <button class="csel-btn" type="button" title="Sort" aria-label="Sort">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5h10M11 9h6M11 13h3M4 16l3 3 3-3M7 19V5"/></svg>
+              </button>
+              <div class="csel-list csel-list-right">
+                <button data-value="impact" class="sel">Revenue impact (high&rarr;low)</button>
+                <button data-value="loss">Biggest loss first</button>
+                <button data-value="gain">Biggest gain first</button>
+                <button data-value="variance">Variance (high&rarr;low)</button>
+                <button data-value="name">Name (A&ndash;Z)</button>
+              </div>
+            </div>
+          </div>
+          <div class="tbl-wrap fin-tblwrap" style="box-shadow:none;border:1px solid var(--border)">
+            <table class="tbl">
+              <thead><tr><th>Outlet</th><th class="tc">Format</th><th class="tc">Variance (days)</th><th class="tc">Daily forecast</th><th class="tr">Revenue impact</th></tr></thead>
+              <tbody id="fin-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<!-- ===================== OUTLET DRAWER ===================== -->
+<!-- ===== OUTLET DETAIL ===== -->
+<div class="modal-ov" id="detail-ov">
+  <div class="modal" style="max-width:680px">
+    <div class="modal__header">
+      <div style="min-width:0"><h3 id="d-name">—</h3></div>
+      <div id="d-statuspill" style="margin-left:auto"></div>
+      <button class="modal__close" id="d-close" style="margin-left:14px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal__body" id="d-body"></div>
+    <div class="modal__footer">
+      <button class="btn btn--primary hide-ro" id="d-edit">Edit information</button>
+      <button class="btn btn--danger hide-ro" id="d-del">Delete outlet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== ADD / EDIT OUTLET FORM ===== -->
+<div class="modal-ov" id="form-ov">
+  <div class="modal" style="max-width:900px">
+    <div class="modal__header">
+      <div style="flex:1;min-width:0"><h3 id="form-title">Add new outlet</h3><p>Variance, status and estimated loss are calculated automatically from the dates you enter.</p></div>
+      <span id="of-status" class="of-status"></span>
+      <button class="modal__close" id="form-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal__body">
+
+      <div class="fcard">
+        <div class="fcard-h">Primary details</div>
+        <div class="fgrid">
+          <div class="ff"><label>Outlet name</label><input id="of-name" type="text" placeholder="e.g. Rajagiriya"></div>
+          <div class="ff"><label>Format</label><div class="fsel" id="of-format"></div></div>
+        </div>
+        <div class="fsub">
+          <div class="fgrid">
+            <div class="ff"><label>Originally planned outlet</label><input id="of-orig-name" type="text" placeholder="Outlet name"></div>
+            <div class="ff"><label>Format</label><div class="fsel" id="of-orig-format"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="fcard">
+        <div class="fcard-h">Timeline</div>
+        <div class="fgrid fgrid-3">
+          <div class="ff"><label>Planned year (FY)</label><div class="fsel" id="of-year"></div></div>
+          <div class="ff"><label>Property handover date</label><div class="datefield"><input id="of-ho" type="text" readonly placeholder="Select a date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div></div>
+          <div class="ff"><label>Planned open date</label><div class="datefield"><input id="of-planned" type="text" readonly placeholder="Select a date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div></div>
+        </div>
+        <div class="fgrid fgrid-3" style="margin-top:14px">
+          <div class="ff"><label>Actual open date</label><div class="datefield"><input id="of-actual" type="text" readonly placeholder="Select a date"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div></div>
+          <div class="ff"><label>Construction days</label><div class="cdays" id="of-cdays"><span class="cd-v">—</span><span class="cd-s">handover &rarr; opening</span></div></div>
+          <div class="ff"><label>First full-revenue month</label><div class="fsel" id="of-ffull"></div></div>
+        </div>
+      </div>
+
+      <div class="fcard">
+        <div class="fcard-h">Specific information</div>
+        <div class="ff full"><label>Forecasted Daily Sale (LKR / day)</label>
+          <input id="of-daily" type="text" inputmode="numeric" placeholder="Ex; 500,000,000.00 LKR"></div>
+        <div class="ff full" style="margin-top:16px"><label>Additional notes</label><textarea id="of-notes" placeholder="Anything worth recording about this outlet…"></textarea></div>
+      </div>
+
+      <div class="msg" id="of-msg"></div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn btn--ghost" id="form-cancel">Cancel</button>
+      <button class="btn btn--primary" id="form-save">Save Info</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MULTI-SELECT BAR ===== -->
+<div class="selbar" id="selbar">
+  <span class="selcount" id="sel-count">0 selected</span>
+  <button class="del" id="sel-del">Delete selected</button>
+  <button class="cancel" id="sel-cancel">Cancel</button>
+</div>
+
+<div class="cal-pop" id="cal-pop"></div>
+
+<!-- ===== SHARE VIEW-ONLY LINK ===== -->
+<div class="modal-ov" id="share-ov">
+  <div class="modal" style="max-width:480px">
+    <div class="modal__header">
+      <div style="flex:1;min-width:0">
+        <h3>Share</h3>
+        <p>Anyone with the link can view the tabs you pick — they can't edit anything.</p>
+      </div>
+      <button class="modal__close" id="sh-x"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal__body">
+      <div class="fcard">
+        <div class="fcard-h">Tabs to share</div>
+        <div class="sh-tabs" id="sh-tabs">
+          <div class="sh-tab on" data-tab="dashboard"><span class="sh-ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span><span class="sh-tt">Overview</span><span class="sh-ts">Delivery metrics, charts and pace</span></span></div>
+          <div class="sh-tab on" data-tab="outlets"><span class="sh-ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span><span class="sh-tt">Outlets</span><span class="sh-ts">Outlet, month and timeline views</span></span></div>
+          <div class="sh-tab" data-tab="financials"><span class="sh-ck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><span><span class="sh-tt">Financials</span><span class="sh-ts">Revenue impact figures</span></span></div>
+        </div>
+        <p class="sh-hint" id="sh-finhint">Revenue figures stay hidden everywhere — including inside outlet details.</p>
+        <p class="sh-err" id="sh-err" style="display:none"></p>
+      </div>
+      <div class="fcard">
+        <div class="fcard-h">Note</div>
+        <div class="ff"><label>Who is this for, and why?</label>
+          <textarea id="sh-note" rows="2" placeholder="e.g. Weekly update for the Finance team — Mr. Perera"></textarea></div>
+      </div>
+      <div class="fcard" id="sh-out" style="display:none">
+        <div class="fcard-h">Your link</div>
+        <div class="sh-link">
+          <input id="sh-url" type="text" readonly>
+          <button class="btn btn--primary" id="sh-copy" style="flex:0 0 auto">Copy</button>
+        </div>
+        <p class="sh-note">Keep this link private — anyone who has it can view the selected tabs without signing in. You can pause or terminate it at any time from Manage links.</p>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn btn--ghost" id="sh-manage">Manage links</button>
+      <button class="btn btn--primary" id="sh-make">Create link</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MANAGE SHARED LINKS ===== -->
+<div class="modal-ov" id="mg-ov">
+  <div class="modal" style="max-width:680px">
+    <div class="modal__header">
+      <div style="flex:1;min-width:0">
+        <h3>Shared links</h3>
+        <p>Every link you've created. Pause one temporarily, or terminate it for good.</p>
+      </div>
+      <button class="modal__close" id="mg-x"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal__body" id="mg-body"></div>
+    <div class="modal__footer">
+      <button class="btn btn--ghost" id="mg-close">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== IN-SYSTEM CONFIRM ===== -->
+<div class="modal-ov" id="confirm-ov">
+  <div class="modal confirm-modal">
+    <div class="modal__body"><h3 id="cf-title">Are you sure?</h3><p id="cf-msg"></p></div>
+    <div class="modal__footer">
+      <button class="btn btn--ghost" id="cf-cancel">Cancel</button>
+      <button class="btn btn--danger" id="cf-ok">Delete</button>
+    </div>
+  </div>
+</div>
+<div id="app-toast" class="app-toast"></div>
+
+<!-- ===== EXPORT QUARTERLY PPTX ===== -->
+<div class="modal-ov" id="pptx-ov">
+  <div class="modal pptx-modal" style="max-width:460px">
+    <div class="modal__header">
+      <div style="flex:1;min-width:0"><h3>Export PowerPoint</h3><p>Pick a financial year, then choose which deck to generate.</p></div>
+      <button class="modal__close" id="pptx-close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal__body">
+      <div class="ff full"><label>Financial year to export</label><div class="fsel" id="pptx-year"></div></div>
+      <div class="pptx-choices">
+        <button class="pptx-choice" id="pptx-go-financial" type="button">
+          <span class="pc-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+          <span class="pc-txt"><strong>Quarterly financial summary</strong><span>KPIs, variance and revenue impact per quarter</span></span>
+          <span class="pc-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
+        </button>
+        <button class="pptx-choice" id="pptx-go-openings" type="button">
+          <span class="pc-ic pc-ic--alt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="8" height="7" rx="1.5"/><rect x="13" y="4" width="8" height="7" rx="1.5"/><rect x="3" y="14" width="8" height="6" rx="1.5"/><rect x="13" y="14" width="8" height="6" rx="1.5"/></svg></span>
+          <span class="pc-txt"><strong>Planned vs actual openings</strong><span>Openings by quarter — no revenue or delay figures</span></span>
+          <span class="pc-go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></span>
+        </button>
+      </div>
+    </div>
+    <div class="modal__footer">
+      <button class="btn btn--ghost" id="pptx-cancel">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="js/avatars.js"></script>
+<script type="module">
+  import { guardApp } from "./js/auth.js";
+  import { auth, onAuthStateChanged, signOut, signInAnonymously, shareSession } from "./js/firebase.js";
+  import { listenOutlets, listenAssumptions, saveAssumptions, saveOutlet, deleteOutlet,
+           newShareToken, createShare, getShare, listenShare, listenShares,
+           setShareActive, revokeShare, useDb } from "./js/db.js";
+  import { MONTH_ORDER, MONTH_FULL } from "./js/constants.js";
+
+  /* ---------------- view-only share mode ----------------
+     app.html?share=<token> opens the tracker read-only for a recipient who
+     has no account. The token is looked up in shares/{token}; it decides
+     which tabs are visible. Editing is switched off in the UI and, more
+     importantly, blocked by the Firestore rules (the recipient is signed in
+     anonymously, and anonymous sessions have read-only access). */
+  const ALL_TABS    = ["dashboard","outlets","financials"];
+  const SHARE_TOKEN = new URLSearchParams(location.search).get("share") || "";
+  const VIEW_ONLY   = !!SHARE_TOKEN;
+  let   SHARE_TABS  = ALL_TABS.slice();
+  /* financial figures (revenue impact, forecast sales) appear outside the
+     Financials tab too — e.g. inside the outlet detail popup. When a link is
+     shared without the Financials tab, every one of those must disappear. */
+  let   SHOW_FIN    = true;
+
+  if (!VIEW_ONLY) guardApp();   // normal staff session: redirect out if signed-out / blocked
+
+  /* ---------------- state ---------------- */
+  let OUTLETS = [];
+  let ASSUME  = null;
+  let YEAR    = null;
+  let YEARS   = [];
+  let YMODE   = "single";          // "all" | "single" | "range"
+  let YR_START = null, YR_END = null;
+  let SELMODE = false;
+  const SELECTED = new Set();
+  let CURRENT = null, EDITING = null;
+  const charts = {};
+  if (window.Chart) Chart.defaults.animation = false;   // no zoom-in on first load
+
+  /* ---------------- helpers ---------------- */
+  const $  = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const mi = m => MONTH_ORDER.indexOf(m);                    // month index in FY order (-1 if blank)
+
+  function statusKind(s){
+    const t = String(s || "").toLowerCase();
+    if (t.startsWith("delay"))    return { cls:"danger",  label:s || "Delayed" };
+    if (t.startsWith("advanc"))   return { cls:"info",    label:s || "Advanced" };
+    if (t.startsWith("on track")) return { cls:"ok",      label:"On Track" };
+    if (!t)                       return { cls:"neutral", label:"—" };
+    return { cls:"neutral", label:s };
+  }
+  const numFrom = s => { const m = String(s||"").match(/(\d+)/); return m ? +m[1] : 0; };
+  const DAY_MS = 86400000;
+  const parseDate = s => { if (!s) return null; const d = new Date(String(s).length<=10 ? s+"T00:00:00" : s); return isNaN(d) ? null : d; };
+  const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+  const monthAbbr = d => d ? d.toLocaleDateString("en-US",{month:"short"}) : "";
+  function varianceDays(o){                                   // + = late, - = early  (exact-date based)
+    const p = parseDate(o.plannedDate), a = parseDate(o.actualDate);
+    if (p && a) return Math.round((a - p) / DAY_MS);
+    const pi = MONTH_ORDER.indexOf(o.plannedOpen), ai = MONTH_ORDER.indexOf(o.actualOpen);   // fallback: month data
+    if (pi>=0 && ai>=0) return (ai - pi) * 30;
+    const t = String(o.status||"").toLowerCase();                                            // fallback: status text
+    if (t.startsWith("delay"))  return  numFrom(o.status) * 30;
+    if (t.startsWith("advanc")) return -numFrom(o.status) * 30;
+    return 0;
+  }
+  const signedVariance = o => varianceDays(o);                // days
+  const delayDays = o => Math.max(0, varianceDays(o));
+  function dailyForecast(o){                                  // LKR/day the outlet is forecast to earn
+    return (o.dailyForecastSale && +o.dailyForecastSale > 0) ? +o.dailyForecastSale : 0;   // no forecast → 0 (shown blank)
+  }
+  const hasForecast = o => !!(o.dailyForecastSale && +o.dailyForecastSale > 0);
+  function turnoverFor(o){ return (ASSUME?.monthlyTurnoverByFormat?.[o.format]) || 0; }
+  function lostTurnover(o){ return delayDays(o) * dailyForecast(o); }
+  function lostProfit(o){ return lostTurnover(o) * ((ASSUME?.grossMarginPct || 0) / 100); }
+  /* revenue impact of timing: + = revenue lost to a delay, - = revenue gained by opening early */
+  const revImpact = o => signedVariance(o) * dailyForecast(o);
+  const revLoss   = o => Math.max(0,  revImpact(o));
+  const revGain   = o => Math.max(0, -revImpact(o));
+
+  function money(n){
+    const v = Number(n) || 0, cur = ASSUME?.currency || "LKR";
+    if (Math.abs(v) >= 1e9) return `${cur} ${(v/1e9).toFixed(2)} B`;
+    if (Math.abs(v) >= 1e6) return `${cur} ${(v/1e6).toFixed(1)} M`;
+    if (Math.abs(v) >= 1e3) return `${cur} ${(v/1e3).toFixed(0)} K`;
+    return `${cur} ${v.toFixed(0)}`;
+  }
+  const monthLabel = m => MONTH_FULL[m] || (m || "—");
+  const dateLabel  = s => { const d = parseDate(s); return d ? d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}) : "—"; };
+  const dateShort  = s => { const d = parseDate(s); return d ? d.toLocaleDateString("en-GB",{day:"2-digit",month:"short"}) : "—"; };
+  const dateFull   = s => { const d = parseDate(s); return d ? d.toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}) : "—"; };
+  const fyLabel = y => { const n = +y; return n ? `${n}/${String((n+1)%100).padStart(2,"0")}` : String(y||""); };
+  const firstFull = o => (o && (o.firstFullMonth || o.adjustedFullMonth || o.plannedFullMonth)) || "";   // unified first-full-revenue month (legacy fallback)
+  /* days spent on site: property handover → actual opening (inclusive of neither end) */
+  function constructionDays(o){
+    if (!o || !o.propertyHandoverDate || !o.actualDate) return null;
+    const h = parseDate(o.propertyHandoverDate), a = parseDate(o.actualDate);
+    if (!h || !a) return null;
+    return Math.round((a - h) / DAY_MS);
+  }
+  const inYear = o => {
+    const y = String(o.year || "");
+    if (YMODE === "all")    return true;
+    if (YMODE === "single") return y === String(YEAR);
+    if (YMODE === "range")  return y !== "" && +y >= +YR_START && +y <= +YR_END;
+    return true;
+  };
+  const filteredByYear = () => OUTLETS.filter(inYear);
+
+  /* brand palette for charts */
+  const C = { green:"#60bb47", greenDark:"#09523f", info:"#3b82c4", warn:"#d99b1d", danger:"#d8503f",
+              neutral:"#9aa39d", grid:"#eceeec", text:"#6c7771" };
+  if (window.Chart){
+    Chart.defaults.font.family = "'Plus Jakarta Sans',system-ui,sans-serif";
+    Chart.defaults.color = C.text;
+    Chart.defaults.font.size = 11.5;
+  }
+  function paint(id, cfg){
+    const el = document.getElementById(id); if (!el || !window.Chart) return;
+    if (charts[id]) charts[id].destroy();
+    charts[id] = new Chart(el.getContext("2d"), cfg);
+  }
+
+  /* ====================================================================
+     DASHBOARD
+     ==================================================================== */
+  function svgIc(p){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`; }
+  const isOpened = o => !!(o.actualDate || o.actualOpen);          // an outlet counts as opened once it has an actual date
+  function renderDashboard(){
+    const list = filteredByYear();
+    const total   = list.length;
+    const opened  = list.filter(isOpened);
+
+    /* opened to date: outlets whose actual opening date has already passed today */
+    const today      = parseDate(todayISO());
+    const openedNow  = list.filter(o => { const d = parseDate(o.actualDate); return d && d <= today; });
+    const pctNow     = total ? Math.round(openedNow.length / total * 100) : 0;
+
+    /* year scope label for the plan card */
+    const yrScope    = YMODE==="all"   ? "all years"
+                     : YMODE==="range" ? `FY ${fyLabel(YR_START)}\u2013${fyLabel(YR_END)}`
+                     :                    `year ${fyLabel(YEAR)}`;
+
+    /* schedule reliability: how many of the opened outlets landed on or before their planned date */
+    const dated   = opened.filter(o => o.plannedDate && o.actualDate);
+    const onTime  = dated.filter(o => signedVariance(o) <= 0).length;
+    const otRate  = dated.length ? Math.round(onTime / dated.length * 100) : 0;
+    const avgVar  = dated.length ? Math.round(dated.reduce((s,o) => s + signedVariance(o), 0) / dated.length) : 0;
+
+    const avgTxt  = avgVar > 0 ? `+${avgVar} d` : avgVar < 0 ? `${avgVar} d` : "0 d";
+    const avgSub  = !dated.length ? "No completed openings yet"
+                  : avgVar > 0 ? `Opening ${avgVar} day${avgVar===1?"":"s"} late on average`
+                  : avgVar < 0 ? `Opening ${-avgVar} day${-avgVar===-1?"":"s"} early on average`
+                  : "Landing exactly on plan";
+
+    const cards = [
+      { c:"n", ic:svgIc('<path d="M3 9l1-5h16l1 5"/><path d="M4 9v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9"/><path d="M3 9h18"/>'),
+        v:String(total), l:"Outlets in plan", sub:`${total} outlet${total===1?"":"s"} in the plan for ${yrScope}`, prog:100 },
+      { c:"g", ic:svgIc('<path d="M20 6 9 17l-5-5"/>'),
+        v:String(openedNow.length), l:"Opened to date", sub:`${pctNow}% of this year's plan delivered`, prog:pctNow },
+      { c:"b", ic:svgIc('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+        v:`${otRate}%`, l:"On-time delivery rate", sub:`${onTime} of ${dated.length} opened on schedule`, prog:otRate },
+      { c:"net", ic:svgIc('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),
+        v:avgTxt, l:"Average schedule variance", sub:avgSub, net:true,
+        vc: avgVar > 0 ? "neg" : avgVar < 0 ? "pos" : "",
+        prog: Math.min(100, Math.abs(avgVar)) },
+    ];
+    $("#dash-stats").innerHTML = cards.map(k =>
+      `<div class="stat${k.net?" net":""}">`
+      + `<div class="stat-top"><div class="ic ${k.net?"netic":k.c}">${k.ic}</div></div>`
+      + `<div class="v num ${k.vc||""}">${k.v}</div>`
+      + `<div class="l">${k.l}</div>`
+      + `<div class="prog"><i style="--w:${Math.max(0,Math.min(100,k.prog))}%"></i></div>`
+      + `<div class="sub">${esc(k.sub)}</div></div>`
+    ).join("");
+    countUpStats();
+
+    const barAnim = { duration:1150, easing:"easeOutCubic", delay:(ctx)=> ctx.type==="data" ? ctx.dataIndex*60 : 0 };
+    const growUp    = { y:{ from:(ctx)=> ctx.chart.scales.y.getPixelForValue(0) } };   // vertical bars rise from 0
+    const growRight = { x:{ from:(ctx)=> ctx.chart.scales.x.getPixelForValue(0) } };   // horizontal bars extend from 0
+    const tip = { backgroundColor:"#09523f", titleColor:"#eafaf1", bodyColor:"#d8ece1", borderColor:"#60bb47", borderWidth:1,
+      cornerRadius:10, padding:{top:9,bottom:9,left:12,right:12}, titleFont:{weight:"800",size:12.5}, bodyFont:{size:12},
+      displayColors:false, caretSize:6, caretPadding:6 };
+
+    /* planned vs actual openings by month */
+    const planned = MONTH_ORDER.map(m => list.filter(o => o.plannedOpen === m).length);
+    const actual  = MONTH_ORDER.map(m => list.filter(o => o.actualOpen  === m).length);
+    const PLAN_GREY = "#9aa39d";
+    paint("c-month", {
+      type:"bar",
+      data:{ labels:MONTH_ORDER, datasets:[
+        { label:"Planned",  data:planned, backgroundColor:PLAN_GREY, borderRadius:5, maxBarThickness:15, categoryPercentage:0.68, barPercentage:0.92 },
+        { label:"Actual",   data:actual,  backgroundColor:C.green,   borderRadius:5, maxBarThickness:15, categoryPercentage:0.68, barPercentage:0.92 },
+      ]},
+      options:{ responsive:true, maintainAspectRatio:false, animation:barAnim, animations:growUp,
+        plugins:{ legend:{ display:true, position:"top", align:"end", labels:{ boxWidth:9, boxHeight:9, usePointStyle:true, pointStyle:"rectRounded", padding:14, font:{ size:11, weight:"700" }, color:C.text } },
+          tooltip:{ ...tip, callbacks:{ title:(it)=>MONTH_FULL[it[0].label]||it[0].label,
+            label:(it)=>` ${it.raw} ${it.dataset.label.toLowerCase()} opening${it.raw===1?"":"s"}` } } },
+        scales:{ x:{ grid:{ display:false } }, y:{ beginAtZero:true, suggestedMax:5, ticks:{ precision:0, stepSize:1 }, grid:{ color:C.grid } } } }
+    });
+
+    /* format mix */
+    const fmts = [...new Set(list.map(o => o.format).filter(Boolean))].sort();
+    paint("c-format", {
+      type:"bar",
+      data:{ labels:fmts, datasets:[{ label:"Outlets", data:fmts.map(f => list.filter(o => o.format===f).length),
+        backgroundColor:C.greenDark, borderRadius:6, maxBarThickness:46 }]},
+      options:{ indexAxis:"y", responsive:true, maintainAspectRatio:false, animation:barAnim, animations:growRight,
+        plugins:{ legend:{ display:false },
+          tooltip:{ ...tip, callbacks:{ title:(it)=>`${it[0].label} format`,
+            label:(it)=>` ${it.raw} outlet${it.raw===1?"":"s"}` } } },
+        scales:{ x:{ beginAtZero:true, suggestedMax:5, ticks:{ precision:0, stepSize:1 }, grid:{ color:C.grid } }, y:{ grid:{ display:false } } } }
+    });
+
+    /* cumulative delivery pace — running totals reveal schedule drift the monthly bars hide */
+    let cp = 0, ca = 0;
+    const cumPlan = MONTH_ORDER.map(m => (cp += planned[MONTH_ORDER.indexOf(m)]));
+    const cumAct  = MONTH_ORDER.map(m => (ca += actual [MONTH_ORDER.indexOf(m)]));
+    paint("c-pace", {
+      type:"line",
+      data:{ labels:MONTH_ORDER, datasets:[
+        { label:"Planned (cumulative)", data:cumPlan, borderColor:PLAN_GREY, backgroundColor:"rgba(154,163,157,.14)",
+          borderWidth:2.5, fill:true, tension:.32, pointRadius:3, pointBackgroundColor:PLAN_GREY, pointBorderWidth:0, borderDash:[6,4] },
+        { label:"Actual (cumulative)",  data:cumAct,  borderColor:C.green,  backgroundColor:"rgba(96,187,71,.16)",
+          borderWidth:2.8, fill:true, tension:.32, pointRadius:3, pointBackgroundColor:C.green, pointBorderWidth:0 },
+      ]},
+      options:{ responsive:true, maintainAspectRatio:false, animation:{ duration:1100, easing:"easeOutCubic" },
+        interaction:{ mode:"index", intersect:false },
+        plugins:{ legend:{ display:true, position:"top", align:"end", labels:{ boxWidth:9, boxHeight:9, usePointStyle:true, pointStyle:"rectRounded", padding:14, font:{ size:11, weight:"700" }, color:C.text } },
+          tooltip:{ ...tip, callbacks:{ title:(it)=>MONTH_FULL[it[0].label]||it[0].label,
+            label:(it)=>` ${it.dataset.label.split(" ")[0]}: ${it.raw} opening${it.raw===1?"":"s"} to date`,
+            afterBody:(it)=>{ const d = (it[1]?.raw ?? 0) - (it[0]?.raw ?? 0);
+              return d === 0 ? "  On pace" : d < 0 ? `  ${-d} behind plan` : `  ${d} ahead of plan`; } } } },
+        scales:{ x:{ grid:{ display:false } }, y:{ beginAtZero:true, ticks:{ precision:0 }, grid:{ color:C.grid } } } }
+    });
+
+    /* variance spread — where the completed openings actually landed */
+    const buckets = [
+      { l:"Early",     col:C.info,   test:v => v < 0 },
+      { l:"On time",   col:C.green,  test:v => v === 0 },
+      { l:"1–30 d",    col:C.warn,   test:v => v >= 1  && v <= 30 },
+      { l:"31–60 d",   col:"#e07b39",test:v => v >= 31 && v <= 60 },
+      { l:"60 d+",     col:C.danger, test:v => v > 60 },
+    ];
+    const spread = buckets.map(b => dated.filter(o => b.test(signedVariance(o))).length);
+    paint("c-spread", {
+      type:"bar",
+      data:{ labels:buckets.map(b => b.l), datasets:[{ label:"Outlets", data:spread,
+        backgroundColor:buckets.map(b => b.col), borderRadius:6, maxBarThickness:52 }]},
+      options:{ responsive:true, maintainAspectRatio:false, animation:barAnim, animations:growUp,
+        plugins:{ legend:{ display:false },
+          tooltip:{ ...tip, callbacks:{ title:(it)=>it[0].label,
+            label:(it)=>` ${it.raw} outlet${it.raw===1?"":"s"}` } } },
+        scales:{ x:{ grid:{ display:false } }, y:{ beginAtZero:true, suggestedMax:4, ticks:{ precision:0, stepSize:1 }, grid:{ color:C.grid } } } }
+    });
+  }
+  /* animate integer stat values up from zero */
+  function countUpStats(){
+    $$("#dash-stats .v.num").forEach(el => {
+      const raw = el.textContent.trim();
+      if (!/^\d+$/.test(raw)) return;                       // only plain integers (skip money like "LKR 1.2 B")
+      const target = +raw; if (target <= 0){ el.textContent = "0"; return; }
+      const dur = 700, t0 = performance.now();
+      const tick = now => { const p = Math.min(1, (now-t0)/dur);
+        el.textContent = Math.round(target * (1 - Math.pow(1-p, 3))); // easeOutCubic
+        if (p < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  /* ====================================================================
+     OUTLETS
+     ==================================================================== */
+  const NAV_MIN = new Date().getFullYear() - 50, NAV_MAX = new Date().getFullYear() + 100;
+  const clampY = y => String(Math.min(NAV_MAX, Math.max(NAV_MIN, +y || new Date().getFullYear())));
+  function defaultYear(){ return String(new Date().getFullYear()); }
+  function refreshYears(){
+    YEARS = [...new Set(OUTLETS.map(o => String(o.year||"").trim()).filter(Boolean))].sort();   // data years (for reference)
+    if (YEAR == null)     YEAR = defaultYear();
+    if (YR_START == null) YR_START = defaultYear();
+    if (YR_END == null)   YR_END = defaultYear();
+    YEAR = clampY(YEAR); YR_START = clampY(YR_START); YR_END = clampY(YR_END);
+    renderYearbar();
+  }
+  const triUp   = `<svg viewBox="0 0 10 10"><polygon points="5,2.5 8.5,7.5 1.5,7.5" fill="currentColor"/></svg>`;
+  const triDown = `<svg viewBox="0 0 10 10"><polygon points="1.5,2.5 8.5,2.5 5,7.5" fill="currentColor"/></svg>`;
+  const chevDown = `<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
+  function rangeSel(id, sel){
+    let o = "";
+    for (let y=NAV_MIN;y<=NAV_MAX;y++) o += `<button data-value="${y}" class="${String(sel)===String(y)?"sel":""}">${fyLabel(y)}</button>`;
+    return `<span class="yb-rsel" id="${id}" data-value="${sel}">
+      <button type="button" class="yb-rsel-btn" title="${id==="yb-start"?"Range start":"Range end"}">${fyLabel(sel)}${chevDown}</button>
+      <div class="yb-rsel-list">${o}</div></span>`;
+  }
+  function wireRangeSel(id, onPick){
+    const el = $("#"+id); if (!el) return;
+    const btn = el.querySelector(".yb-rsel-btn"), list = el.querySelector(".yb-rsel-list");
+    btn.onclick = e => {
+      e.stopPropagation();
+      const wasOpen = el.classList.contains("open");
+      document.querySelectorAll(".yb-rsel.open,.csel.open").forEach(x => x.classList.remove("open"));
+      if (!wasOpen){
+        el.classList.add("open");
+        const s = list.querySelector("button.sel");
+        if (s) list.scrollTop = s.offsetTop - list.clientHeight/2 + s.offsetHeight/2;   // centre selected year
+      }
+    };
+    list.querySelectorAll("button").forEach(b => b.onclick = e => { e.stopPropagation(); onPick(b.dataset.value); });
+  }
+  function renderYearbar(){
+    const seg = (mode,label) => `<button class="yb-seg" data-mode="${mode}">${label}</button>`;
+    let html = "";
+    // Select year — first; free navigation across ${NAV_MIN}–${NAV_MAX}
+    if (YMODE==="single"){
+      html += `<span class="yb-single" title="Financial Year ${fyLabel(YEAR)}">
+        <span class="yb-yearpill">${fyLabel(YEAR)}</span>
+        <span class="yb-arrows">
+          <button id="yb-up" ${+YEAR>=NAV_MAX?"disabled":""} aria-label="Later year">${triUp}</button>
+          <button id="yb-down" ${+YEAR<=NAV_MIN?"disabled":""} aria-label="Earlier year">${triDown}</button>
+        </span></span>`;
+    } else html += seg("single","Select year");
+    // All years
+    html += YMODE==="all" ? `<button class="yb-seg active" data-mode="all">All years</button>` : seg("all","All years");
+    // Year range
+    if (YMODE==="range"){
+      html += `<span class="yb-range">
+        ${rangeSel("yb-start", YR_START)}
+        <span class="yb-to">to</span>
+        ${rangeSel("yb-end", YR_END)}</span>`;
+    } else html += seg("range","Year range");
+    $("#yearbar").innerHTML = html;
+
+    // wire mode switches
+    $$("#yearbar .yb-seg").forEach(b => b.onclick = () => setYMode(b.dataset.mode));
+    const up = $("#yb-up"), dn = $("#yb-down");
+    if (up) up.onclick = () => stepYear(1);
+    if (dn) dn.onclick = () => stepYear(-1);
+    // wire range dropdowns
+    wireRangeSel("yb-start", v => { YR_START = v; if (+YR_START > +YR_END) YR_END = YR_START; renderYearbar(); renderAll(); });
+    wireRangeSel("yb-end",   v => { YR_END   = v; if (+YR_END < +YR_START) YR_START = YR_END; renderYearbar(); renderAll(); });
+  }
+  function setYMode(m){ YMODE = m; renderYearbar(); renderAll(); }
+  function stepYear(dir){
+    const ny = +YEAR + dir;
+    if (ny < NAV_MIN || ny > NAV_MAX) return;
+    YEAR = String(ny); renderYearbar(); renderAll();
+  }
+  /* ---- custom dropdowns (expand-down) ---- */
+  const cselVal = id => document.getElementById(id).dataset.value;
+  function cselPick(el, btn){
+    el.dataset.value = btn.dataset.value;
+    const lab = el.querySelector(".csel-label"); if (lab) lab.textContent = btn.textContent;
+    el.querySelectorAll(".csel-list button").forEach(x => x.classList.toggle("sel", x===btn));
+    el.classList.remove("open");
+  }
+  function wireCsel(id, onChange){
+    const el = $("#"+id), btn = el.querySelector(".csel-btn");
+    btn.onclick = e => { e.stopPropagation(); const wasOpen = el.classList.contains("open");
+      document.querySelectorAll(".csel.open").forEach(x => x.classList.remove("open"));
+      if (!wasOpen) el.classList.add("open"); };
+    el.querySelectorAll(".csel-list button").forEach(b => b.onclick = e => { e.stopPropagation(); cselPick(el,b); onChange && onChange(); });
+  }
+  document.addEventListener("click", () => document.querySelectorAll(".csel.open,.yb-rsel.open,.fsel.open").forEach(x => x.classList.remove("open")));
+
+  let VIEWMODE = "list";
+  let MODEWISE = "outlet";                                  // "outlet" | "month" | "timeline"
+  let TL_REV   = false;                                     // timeline sort reversed?
+  let MW_SIDE  = "planned";                                 // "planned" | "actual" — month-wise bucketing basis
+  const openMonth   = o => o.plannedOpen || (o.plannedDate ? monthAbbr(parseDate(o.plannedDate)) : "");
+  const actualMonth = o => o.actualOpen  || (o.actualDate  ? monthAbbr(parseDate(o.actualDate))  : "");
+  function renderMonthWise(list, box){
+    const calYear = (m, fy) => (["Jan","Feb","Mar"].includes(m) ? fy+1 : fy);   // FY runs Apr→Mar
+    const baseFy = (YMODE === "single") ? +YEAR : null;
+    const byActual = MW_SIDE === "actual";
+    const monthOf  = byActual ? actualMonth : openMonth;
+    const buckets = {}; MONTH_ORDER.forEach(m => buckets[m] = []);
+    list.forEach(o => { const m = monthOf(o); if (buckets[m]) buckets[m].push(o); });   // outlets with no actual date are omitted on the Actual side
+    box.innerHTML = `<div class="mw-grid">` + MONTH_ORDER.map(m => {
+      const arr = buckets[m];
+      let yr = baseFy!=null ? calYear(m, baseFy) : null;
+      if (yr==null && arr.length){ const ys = [...new Set(arr.map(o => calYear(m, +o.year)))]; if (ys.length===1) yr = ys[0]; }
+      const title = (MONTH_FULL[m]||m) + (yr!=null ? " " + yr : "");
+      const emptyTxt = byActual ? "No openings yet" : "No openings";
+      const items = arr.length ? arr.map(o => { const k = statusKind(o.status);
+        const when = byActual ? (o.actualDate ? dateShort(o.actualDate) : "") : (o.plannedDate ? dateShort(o.plannedDate) : "");
+        const meta = when ? `<span class="mw-item-when">${esc(when)}</span>` : `<span class="mw-status ${k.cls}">${esc(k.label)}</span>`;
+        return `<div class="mw-item" data-id="${o.id}"><span class="mw-item-name">${esc(o.name)}</span>${meta}</div>`;
+      }).join("") : `<div class="mw-empty">${emptyTxt}</div>`;
+      return `<div class="mw-month"><div class="mw-month-h">${esc(title)}<span class="mw-count">${arr.length} ${arr.length===1?"Outlet":"Outlets"}</span></div><div class="mw-body">${items}</div></div>`;
+    }).join("") + `</div>`;
+    box.querySelectorAll(".mw-item").forEach(c => c.onclick = () => openDetail(c.dataset.id));
+  }
+
+  /* ---- Timeline view: a project-lifecycle timeline per outlet ----
+     Visual language follows the approved design artboards:
+       handover -> trees icon,  planned opening -> calendar,  actual opening -> Keells mark
+       green rail = work done, blue tail = opened early, red tail = running late      */
+  const TL_K = `<svg viewBox="0 0 150 150" fill="currentColor" aria-hidden="true"><path d="M125.84,122.67c-11.54-6.27-11.27-3.94-23.29-17.19-1.7-1.97-3.7-4.41-6.05-7.42-9.77-12.5-12.08-14.69-18.3-14.69-5.46,0-15.72,1.47-19.6,11.09,0-5.08,.28-11,19.97-16.64,19.69-5.64,46.6-17.47,46.6-53.8,0-16.55-3.51-22.01-3.51-22.01,0,0-4.07,10.08-23.67,15.25-19.6,5.17-30.32,11.46-37.9,20.62V18.93c0-2.68,1.46-7.29,1.46-7.29h-13.66c-9.35,0-16.94,7.58-16.94,16.94v99.57c0,4.33-.28,9.87-3.01,12.59h18.87c7.34,0,13.29-5.94,13.29-13.28v-29.47l25.6,32.62c1.16,1.47,2.5,2.86,3.99,4.11,13.49,12.15,35.91,8.64,36.15-12.06ZM51.22,75.15c-3.59-24.05,18.14-35.96,38.92-41.34,20.78-5.38,26.4-16.56,26.4-16.56-1.3,8.76-12.27,21.1-32.88,25.84-20.61,4.74-30.12,19.4-32.44,32.06Z"/></svg>`;
+  const TL_WARN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>`;
+  /* icon per milestone per state — trees/calendar are artwork, the K mark is inline so it can take any state colour */
+  function tlIcon(kind, state){
+    if (kind === "actual") return TL_K;
+    const green = state !== "pending";
+    const src = kind === "ho" ? (green ? "assets/tl-trees-green.png" : "assets/tl-trees-grey.png")
+                              : (green ? "assets/tl-cal-green.png"   : "assets/tl-cal-grey.png");
+    return `<img src="${src}" alt="" aria-hidden="true">`;
+  }
+  const TL_MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const tlDate = iso => { const d = parseDate(iso); return d ? `${d.getDate()} ${TL_MON[d.getMonth()]} ${d.getFullYear()}` : ""; };
+  const tlDays = (a, b) => Math.round((parseDate(b) - parseDate(a)) / DAY_MS);
+
+  /* the milestones, in the order they sit on the ruler */
+  /* the milestones, in true chronological order (so a handover that lands
+     after the planned opening simply sits where its date falls) */
+  function tlMilestones(o){
+    const ho = o.propertyHandoverDate || "", pl = o.plannedDate || "", ac = o.actualDate || "";
+    const ms = [];
+    if (ho) ms.push({ kind:"ho", title:"Property<br>Handover", date:ho });
+    if (pl && ac && ac === pl){
+      ms.push({ kind:"actual", title:"Actual<br>Openning", date:ac });        // opened exactly on plan → one dot
+    } else {
+      if (pl) ms.push({ kind:"planned", title:"Planned<br>Openning", date:pl });
+      if (ac) ms.push({ kind:"actual",  title:"Actual<br>Openning",  date:ac });
+    }
+    ms.sort((a,b) => parseDate(a.date) - parseDate(b.date));
+    return ms;
+  }
+
+  /* progress along the day-scaled ruler (0..1); -1 when there is no handover date */
+  function tlProgressFrac(o, todayD){
+    if (!o.propertyHandoverDate) return -1;
+    const ms = tlMilestones(o);
+    if (ms.length < 2) return parseDate(ms[0].date) <= todayD ? 1 : 0;
+    const t = ms.map(m => +parseDate(m.date)), s = Math.min(...t), e = Math.max(...t), span = e - s;
+    const tf = span > 0 ? (+todayD - s) / span : (+todayD >= e ? 1 : 0);
+    return Math.min(1, Math.max(0, tf));
+  }
+
+  /* footer: total project duration + the delay / early / on-time verdict */
+  function tlFootHtml(o, todayD, started){
+    const ho = o.propertyHandoverDate, pl = o.plannedDate, ac = o.actualDate;
+    const endIso = ac || pl;
+    const dur = (ho && endIso) ? tlDays(ho, endIso) : null;
+    const left = dur === null ? "" : `<span class="tl-fdur">Total Project Duration : <b>${dur} Day${Math.abs(dur)===1?"":"s"}</b></span>`;
+
+    let right = "";
+    if (started && pl && ac){
+      const v = tlDays(pl, ac);                                    // + late, − early
+      const opened = parseDate(ac) <= todayD;
+      if (v > 0)      right = `<span class="tl-fstat">${opened?"Opened with a":"Expect to open with a"}<span class="tl-fpill late">${v}- Day Delay.</span></span>`;
+      else if (v < 0) right = `<span class="tl-fstat">${opened?"Opened":"Expect to open"}<span class="tl-fpill early">${-v}- Days Early</span></span>`;
+      else            right = `<span class="tl-fstat">${opened?"Opened with":"Expect to open with"}<span class="tl-fpill ontime">0 Delay</span></span>`;
+    }
+    return (left || right) ? `<div class="tl-foot">${left}${right}</div>` : "";
+  }
+
+  /* month scale: faint gridlines on the bar (visible on filled bars via
+     blend mode) + a very small "APRIL 26'" label above the bar, in light grey */
+  const TL_MONTHS = ["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
+  function tlMonths(startMs, endMs){
+    const span = endMs - startMs; if (span <= 0) return { bar:"", above:"" };
+    let d = new Date(startMs); d = new Date(d.getFullYear(), d.getMonth()+1, 1);   // first month boundary after the start
+    let bar = "", above = "", lastLabel = -99;
+    while (d.getTime() < endMs){
+      const p = (d.getTime() - startMs) / span * 100;
+      if (p > 1.2 && p < 98.8){
+        bar += `<span class="tl-mtick" style="left:${p.toFixed(3)}%"></span>`;
+        if (p - lastLabel >= 8){                                                   // keep labels from crowding
+          const lbl = `${TL_MONTHS[d.getMonth()]} ${String(d.getFullYear()%100).padStart(2,"0")}'`;
+          above += `<span class="tl-mlbl" style="left:${p.toFixed(3)}%">${lbl}<i></i></span>`;
+          lastLabel = p;
+        }
+      }
+      d = new Date(d.getFullYear(), d.getMonth()+1, 1);
+    }
+    return { bar, above };
+  }
+  function tlCardHtml(o, todayD){
+    const head = `<div class="tl-chead"><span class="tl-cname">${esc(o.name)}</span>`
+      + `<span class="tl-cfmt">${esc(o.format||"—")}</span></div>`;
+
+    /* the ruler always begins at the property handover date — without it there is no timeline */
+    if (!o.propertyHandoverDate){
+      return `<div class="tl-card" data-id="${o.id}">${head}
+        <div class="tl-ruler tl-ruler-blank"><div class="tl-track2"><div class="tl-line"></div></div></div>
+        <div class="tl-need">${TL_WARN}<span>Enter a property handover date to build this outlet's timeline.</span></div></div>`;
+    }
+
+    const ms = tlMilestones(o), N = ms.length;
+    const A = o.actualDate  ? +parseDate(o.actualDate)  : null;
+    const T = +todayD;
+    const started = T >= +parseDate(ms[0].date);                  // the timeline has begun (earliest milestone reached)
+    const opened  = A !== null && A <= T;
+
+    ms.forEach(m => {
+      const d = +parseDate(m.date);
+      m.state = (m.kind === "actual" && opened) ? "open" : (d <= T ? "done" : "pending");
+    });
+
+    /* single milestone → one centred dot, no rail */
+    if (N === 1){
+      const m = ms[0];
+      return `<div class="tl-card" data-id="${o.id}">${head}
+        <div class="tl-ruler"><div class="tl-track2">
+          <div class="tl-date ${m.state}" style="left:50%">${esc(tlDate(m.date))}</div>
+          <span class="tl-dot tl-solo ${m.state}">${tlIcon(m.kind, m.state)}</span>
+          <div class="tl-label ${m.state}" style="left:50%"><span class="tl-ltitle">${m.title}</span></div>
+        </div></div>
+        ${tlFootHtml(o, todayD, started)}</div>`;
+    }
+
+    /* --- day-scaled ruler spanning earliest → latest milestone, then nudge
+           apart any dots that would otherwise collide --- */
+    const times = ms.map(m => +parseDate(m.date));           // already chronological
+    const start = times[0], end = times[N-1], span = end - start;
+    let pos = times.map((t,i) => span > 0 ? ((t - start) / span) * 100 : (N > 1 ? (i/(N-1))*100 : 50));
+    const MINGAP = 15;                                        // % of rail — keeps the dots legible
+    for (let i=1;i<N;i++) if (pos[i] - pos[i-1] < MINGAP) pos[i] = pos[i-1] + MINGAP;
+    if (pos[N-1] > 100){ const sc = 100 / pos[N-1]; pos = pos.map(p => p * sc); }
+
+    /* --- one universal colouring rule ---------------------------------------
+       up to the opening deadline  = green   (construction / on-schedule time)
+       after the deadline, late    = red     (overdue — incl. a late handover)
+       before the deadline, early  = blue    (time saved by opening early)
+       When the handover itself lands after the planned date there is no green
+       stretch at all, so the whole bar comes out red.                          */
+    const plannedT = o.plannedDate ? +parseDate(o.plannedDate) : null;
+    const actualT  = o.actualDate  ? +parseDate(o.actualDate)  : null;
+    const early    = plannedT != null && actualT != null && actualT < plannedT;
+    const colourFor = rt => early ? (rt <= actualT ? "green" : "blue")
+                                  : (plannedT == null || rt <= plannedT ? "green" : "red");
+    const segs = [];
+    if (started){
+      for (let i=0;i<N-1;i++){
+        const lt = times[i], rt = times[i+1];
+        const f = T >= rt ? 1 : T <= lt ? 0 : (T - lt) / (rt - lt);
+        if (f <= 0) continue;
+        const w = (pos[i+1] - pos[i]) * f;
+        if (w > 0.1) segs.push({ cls: colourFor(rt), a: pos[i], w });
+      }
+    }
+    const mon = tlMonths(start, end);
+    const segHtml = segs.map(s =>
+      `<div class="tl-seg ${s.cls} grow" style="left:${s.a.toFixed(3)}%;width:${s.w.toFixed(3)}%"></div>`).join("");
+
+    const dates = ms.map((m,i) =>
+      `<div class="tl-date ${m.state}" style="left:${pos[i].toFixed(3)}%">${esc(tlDate(m.date))}</div>`).join("");
+    const dots = ms.map((m,i) =>
+      `<span class="tl-dot ${m.state}" style="left:${pos[i].toFixed(3)}%">${tlIcon(m.kind, m.state)}</span>`).join("");
+    const labels = ms.map((m,i) =>
+      `<div class="tl-label ${m.state}" style="left:${pos[i].toFixed(3)}%"><span class="tl-ltitle">${m.title}</span></div>`).join("");
+
+    return `<div class="tl-card" data-id="${o.id}">${head}
+      <div class="tl-ruler"><div class="tl-track2">
+        ${mon.above}
+        <div class="tl-line">${segHtml}${mon.bar}</div>
+        ${dates}${dots}${labels}
+      </div></div>
+      ${tlFootHtml(o, todayD, started)}</div>`;
+  }
+
+  /* the shared sort used by both the Timeline and Table views */
+  function tlSortList(list){
+    const todayD = parseDate(todayISO()), c = new Intl.Collator(), s = cselVal("tl-sort");
+    const arr = list.slice().sort((a,b) => {
+      if (s==="name")     return c.compare(a.name, b.name);
+      if (s==="progress") return tlProgressFrac(b, todayD) - tlProgressFrac(a, todayD);
+      if (s==="opened"){                                                              // by actual opened date; unopened last
+        const ao = a.actualDate ? +parseDate(a.actualDate) : 9e15;
+        const bo = b.actualDate ? +parseDate(b.actualDate) : 9e15;
+        return ao - bo;
+      }
+      const ak = a.propertyHandoverDate ? +parseDate(a.propertyHandoverDate) : 9e15;  // "handover" default: handover date asc
+      const bk = b.propertyHandoverDate ? +parseDate(b.propertyHandoverDate) : 9e15;
+      return ak - bk;
+    });
+    if (TL_REV) arr.reverse();
+    return arr;
+  }
+
+  /* ---- Table view: a compact spreadsheet of every outlet ---- */
+  const tvDate = s => { const d = parseDate(s); return d ? `${d.getDate()} ${TL_MON[d.getMonth()]} ${d.getFullYear()}` : "—"; };
+  function renderTableView(list, box){
+    if (!list.length){ box.innerHTML = `<div class="tv-none">No outlets match these filters.</div>`; return; }
+    const todayD = parseDate(todayISO());
+    const rows = list.map(o => {
+      const cd = constructionDays(o);
+      const cdTxt = cd === null ? "—" : `${cd} day${Math.abs(cd)===1?"":"s"}`;
+
+      /* status text + pill matches the timeline footer exactly */
+      let stHtml = `<span class="tv-mut">—</span>`;
+      if (o.plannedDate && o.actualDate){
+        const v = varianceDays(o);                                  // + late, − early
+        const opened = parseDate(o.actualDate) <= todayD;
+        if (v > 0)      stHtml = `${opened?"Opened with a":"Expect to open with a"}<span class="tv-pill late">${v}- Day Delay.</span>`;
+        else if (v < 0) stHtml = `${opened?"Opened":"Expect to open"}<span class="tv-pill early">${-v}- Days Early</span>`;
+        else            stHtml = `${opened?"Opened with":"Expect to open with"}<span class="tv-pill ontime">0 Delay</span>`;
+      }
+      return `<tr data-id="${o.id}">
+        <td class="tv-name">${esc(o.name)}</td>
+        <td class="tc">${esc(o.format||"—")}</td>
+        <td>${tvDate(o.propertyHandoverDate)}</td>
+        <td>${tvDate(o.plannedDate)}</td>
+        <td>${tvDate(o.actualDate)}</td>
+        <td class="tc"><b>${cdTxt}</b></td>
+        <td class="tv-status">${stHtml}</td>
+      </tr>`;
+    }).join("");
+    box.innerHTML = `<table class="tbl tv-tbl">
+      <thead><tr>
+        <th>Outlet</th><th class="tc">Format</th>
+        <th>Property handover</th><th>Planned opening</th><th>Actual opening</th>
+        <th class="tc">Construction days</th><th>Status</th>
+      </tr></thead>
+      <tbody>${rows}</tbody></table>`;
+    box.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => openDetail(tr.dataset.id));
+  }
+
+  function renderTimeline(list, box){
+    if (!list.length){ box.innerHTML = `<div class="tl-none">No outlets match these filters.</div>`; return; }
+    const todayD = parseDate(todayISO());
+    box.innerHTML = list.map(o => tlCardHtml(o, todayD)).join("");
+    box.querySelectorAll(".tl-card").forEach(c => c.onclick = () => openDetail(c.dataset.id));
+  }
+
+  function renderFormatFilter(){
+    const el = $("#cs-format"), list = el.querySelector(".csel-list"), cur = cselVal("cs-format");
+    const fmts = [...new Set(OUTLETS.map(o => o.format).filter(Boolean))].sort();
+    list.innerHTML = `<button data-value="all">All formats</button>` + fmts.map(f => `<button data-value="${esc(f)}">${esc(f)}</button>`).join("");
+    const keep = [...list.querySelectorAll("button")].some(b => b.dataset.value===cur) ? cur : "all";
+    list.querySelectorAll("button").forEach(b => { b.classList.toggle("sel", b.dataset.value===keep); b.onclick = e => { e.stopPropagation(); cselPick(el,b); renderOutlets(); }; });
+    el.dataset.value = keep;
+    el.querySelector(".csel-label").textContent = keep==="all" ? "All formats" : keep;
+  }
+  function currentOutletList(){
+    const sFilter = cselVal("cs-status"), fFilter = cselVal("cs-format"), q = $("#f-search").value.trim().toLowerCase();
+    let list = filteredByYear().filter(o => {
+      const k = statusKind(o.status).cls;
+      const sOk = sFilter==="all" || (sFilter==="ontrack"&&k==="ok") || (sFilter==="delayed"&&k==="danger") || (sFilter==="advanced"&&k==="info");
+      const fOk = fFilter==="all" || o.format===fFilter;
+      const qOk = !q || o.name.toLowerCase().includes(q);
+      return sOk && fOk && qOk;
+    });
+    const sort = cselVal("cs-sort");
+    const collator = new Intl.Collator();
+    list.sort((a,b) => {
+      if (sort==="name")     return collator.compare(a.name, b.name);
+      if (sort==="variance") return Math.abs(signedVariance(b)) - Math.abs(signedVariance(a));
+      if (sort==="loss")     return lostTurnover(b) - lostTurnover(a);
+      if (sort==="status")   return statusKind(a.status).cls.localeCompare(statusKind(b.status).cls);
+      const ak = a.plannedDate ? +parseDate(a.plannedDate) : (mi(a.plannedOpen)<0?9e15:mi(a.plannedOpen));   // "plan" default
+      const bk = b.plannedDate ? +parseDate(b.plannedDate) : (mi(b.plannedOpen)<0?9e15:mi(b.plannedOpen));
+      return ak - bk;
+    });
+    return list;
+  }
+  function renderOutlets(){
+    const list = currentOutletList();
+    const body = $("#outlet-rows"), cards = $("#outlet-cards"), table = $("#outlet-table"), monthBox = $("#outlet-month"), tlBox = $("#outlet-timeline"), tvBox = $("#outlet-tableview");
+    const scope = YMODE==="all" ? "all years" : YMODE==="range" ? `FY ${fyLabel(YR_START)}–${fyLabel(YR_END)}` : `FY ${fyLabel(YEAR)}`;
+    $("#outlet-count").textContent = list.length ? `Showing ${list.length} of ${filteredByYear().length} outlets · ${scope}.`
+                                                 : `No outlets to show · ${scope}.`;
+    const monthWise    = MODEWISE==="month";
+    const timelineWise = MODEWISE==="timeline";
+    const tableWise    = MODEWISE==="table";
+    const sortWise     = timelineWise || tableWise;                                   // views that share the Timeline sort
+    const grouped      = monthWise || timelineWise || tableWise;                      // non-tabular (custom) layouts
+    const cardMode = !grouped && VIEWMODE==="card" && !SELMODE;
+    document.querySelector(".viewtoggle").style.display = grouped ? "none" : "";      // list/card toggle only in Outlet Wise
+    $("#cs-sort").hidden  = grouped;                                                  // outlet-wise sort
+    $("#tl-sort").hidden  = !sortWise;                                                // shared Timeline + Table sort
+    $("#mwside").hidden   = !monthWise;                                               // planned/actual toggle only in Month Wise
+    $("#outlets-scroll").classList.toggle("month", grouped);                          // grouped views fill height, no outer scroll
+    table.hidden    = grouped || cardMode;
+    cards.hidden    = grouped || !cardMode;
+    monthBox.hidden = !monthWise;
+    tlBox.hidden    = !timelineWise;
+    tvBox.hidden    = !tableWise;
+
+    if (monthWise){ renderMonthWise(list, monthBox); return; }
+    if (sortWise){
+      const arr = tlSortList(list);                                                  // one sort feeds both views
+      if (timelineWise) renderTimeline(arr, tlBox); else renderTableView(arr, tvBox);
+      return;
+    }
+
+    if (cardMode){
+      cards.innerHTML = list.length ? list.map(o => {
+        const k = statusKind(o.status), sv = signedVariance(o);
+        const vTxt = sv>0?`+${sv}`:sv<0?`${sv}`:"0";
+        return `<div class="ocard" data-id="${o.id}">
+          <div class="oc-name">${esc(o.name)}</div>
+          <div class="oc-meta">${esc(o.format||"—")} · planned ${o.plannedDate?dateShort(o.plannedDate):monthLabel(o.plannedOpen)}</div>
+          <div class="oc-foot"><span class="pill ${k.cls}">${esc(k.label)}</span><span class="var ${sv>0?"pos":sv<0?"neg":"zero"}">${vTxt} <span class="cell-sub">d</span></span></div>
+        </div>`;
+      }).join("") : `<div class="empty" style="grid-column:1/-1">No outlets match these filters.</div>`;
+      cards.querySelectorAll(".ocard").forEach(c => c.onclick = () => openDetail(c.dataset.id));
+      return;
+    }
+
+    if (!list.length){ body.innerHTML = `<tr><td colspan="6" class="empty">No outlets match these filters.</td></tr>`; return; }
+    const hr = $("#outlet-headrow");
+    if (hr) hr.innerHTML = (SELMODE?`<th style="width:34px"></th>`:"") +
+      `<th>Outlet</th><th class="tc">Format</th><th class="tr">Planned open</th><th class="tr">Actual / Adjusted</th><th class="tc">Variance</th><th>Status</th>`;
+    body.innerHTML = list.map(o => {
+      const k = statusKind(o.status), sv = signedVariance(o);
+      const vCls = sv>0?"pos":sv<0?"neg":"zero", vTxt = sv>0?`+${sv}`:sv<0?`${sv}`:"0";
+      const tags = (o.placeholder?'<span class="tag ph-tag">Placeholder</span> ':"") + (o.isReplacement?'<span class="tag rep-tag">Replacement</span>':"");
+      const cb = SELMODE ? `<td style="width:34px"><input type="checkbox" class="sel-check" data-cid="${o.id}" ${SELECTED.has(o.id)?"checked":""}></td>` : "";
+      return `<tr data-id="${o.id}" style="cursor:pointer">${cb}
+        <td><div class="namecell"><span class="cell-name">${esc(o.name)}</span>${tags}</div></td>
+        <td class="tc"><span class="tag">${esc(o.format||"—")}</span></td>
+        <td class="tr">${o.plannedDate ? dateFull(o.plannedDate) : monthLabel(o.plannedOpen)}</td>
+        <td class="tr">${o.actualDate ? dateFull(o.actualDate) : monthLabel(o.actualOpen)}</td>
+        <td class="tc"><span class="var ${vCls}">${vTxt}</span> <span class="cell-sub">d</span></td>
+        <td><span class="pill ${k.cls}">${esc(k.label)}</span></td>
+      </tr>`;
+    }).join("");
+    if (SELMODE){
+      body.querySelectorAll(".sel-check").forEach(c => c.onclick = ev => {
+        ev.stopPropagation(); const id = c.dataset.cid;
+        if (c.checked) SELECTED.add(id); else SELECTED.delete(id); updateSelbar();
+      });
+      body.querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => {
+        const c = tr.querySelector(".sel-check"); if (!c) return;
+        c.checked = !c.checked; const id = c.dataset.cid;
+        if (c.checked) SELECTED.add(id); else SELECTED.delete(id); updateSelbar();
+      });
+    } else {
+      body.querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => openDetail(tr.dataset.id));
+    }
+  }
+
+  /* ---- in-system confirm + toast ---- */
+  function confirmModal({ title="Are you sure?", message="", okText="Delete", danger=true } = {}){
+    return new Promise(res => {
+      $("#cf-title").textContent = title; $("#cf-msg").textContent = message;
+      const ok = $("#cf-ok"); ok.textContent = okText; ok.className = "btn " + (danger ? "btn--danger" : "btn--primary");
+      $("#confirm-ov").classList.add("open");
+      const done = v => { $("#confirm-ov").classList.remove("open"); ok.onclick = null; $("#cf-cancel").onclick = null; res(v); };
+      ok.onclick = () => done(true);
+      $("#cf-cancel").onclick = () => done(false);
+      $("#confirm-ov").onclick = e => { if (e.target.id === "confirm-ov") done(false); };
+    });
+  }
+  let _toastT = null;
+  function toast(msg, kind="okay"){
+    const el = $("#app-toast"); el.textContent = msg; el.className = "app-toast " + kind + " show";
+    clearTimeout(_toastT); _toastT = setTimeout(() => el.classList.remove("show"), 3000);
+  }
+
+  /* ---- detail modal ---- */
+  function openDetail(id){
+    const o = OUTLETS.find(x => x.id === id); if (!o) return; CURRENT = o;
+    const k = statusKind(o.status);
+    $("#d-name").textContent = o.name;
+    $("#d-statuspill").innerHTML = `<span class="pill ${k.cls}">${esc(k.label)}</span>`;
+    const imp = revImpact(o), sv = signedVariance(o);
+    const row = (t,v) => `<div><dt>${t}</dt><dd>${esc(v||"—")}</dd></div>`;
+    const rowHtml = (t,v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;          // dt may carry a pill
+    const whenP = o.plannedDate ? dateFull(o.plannedDate) : monthLabel(o.plannedOpen);
+    const whenA = o.actualDate  ? dateFull(o.actualDate)  : monthLabel(o.actualOpen);
+    const cd = constructionDays(o);
+    const cdPill = cd === null ? "" :
+      `<span class="cd-pill">${cd} day${Math.abs(cd)===1?"":"s"} to build</span>`;
+    const impBox = !SHOW_FIN ? "" : imp>0
+      ? `<div class="loss-box"><div class="ll">Estimated revenue lost to a ${sv}-day delay</div><div class="lv">${money(imp)}</div></div>`
+      : imp<0
+      ? `<div class="loss-box ok"><div class="ll">Estimated revenue gained by opening ${-sv} day(s) early</div><div class="lv">${money(-imp)}</div></div>`
+      : `<div class="loss-box ok"><div class="ll">On plan — no estimated revenue impact</div><div class="lv" style="font-size:18px">${money(0)}</div></div>`;
+    $("#d-body").innerHTML = `
+      <div class="d-sec">
+        <div class="d-sec-h">Primary details</div>
+        <dl class="dl">
+          ${row("Format", o.format)}
+          ${row("Planned year (FY)", fyLabel(o.year))}
+          ${o.originalOutlet ? row("Originally planned outlet", o.originalOutlet) : ""}
+          ${o.originalOutlet ? row("Originally planned format", o.originalFormat) : ""}
+        </dl>
+      </div>
+      <div class="d-sec">
+        <div class="d-sec-h">Timeline</div>
+        <dl class="dl dl-rows">
+          ${row("Property handover date", o.propertyHandoverDate ? dateFull(o.propertyHandoverDate) : "—")}
+          ${row("Planned opening date", whenP)}
+          ${rowHtml(`Actual opening date${cdPill}`, esc(whenA||"—"))}
+        </dl>
+      </div>
+      <div class="d-sec">
+        <div class="d-sec-h">Specific information</div>
+        <dl class="dl">
+          ${row("First full-revenue month", fullMonthLabel(firstFull(o)))}
+          ${SHOW_FIN ? row("Forecasted daily sale", o.dailyForecastSale ? money(o.dailyForecastSale) : "—") : ""}
+        </dl>
+        ${o.notes?`<div class="note" style="margin-top:12px">${esc(o.notes)}</div>`:""}
+      </div>
+      ${impBox}`;
+    $("#detail-ov").classList.add("open");
+  }
+  function closeDetail(){ $("#detail-ov").classList.remove("open"); }
+  $("#d-close").onclick = closeDetail;
+  $("#detail-ov").onclick = e => { if (e.target.id === "detail-ov") closeDetail(); };
+  $("#d-edit").onclick = () => { closeDetail(); if (CURRENT) openOutletForm(CURRENT.id); };
+  $("#d-del").onclick = async () => {
+    if (!CURRENT) return;
+    const ok = await confirmModal({ title:"Delete outlet?", message:`"${CURRENT.name}" will be permanently removed. This cannot be undone.`, okText:"Delete outlet" });
+    if (!ok) return;
+    try { await deleteOutlet(CURRENT.id); closeDetail(); toast("Outlet deleted."); }
+    catch(e){ toast("Delete failed. Try again.", "err"); }
+  };
+
+  /* ---- add / edit form (date-based) ---- */
+  const FORMATS = ["4K","5K","7K","9K"];
+  const monthPart = v => String(v||"").trim().split(/\s+/)[0] || "";                 // "Mar 2027" -> "Mar"
+  const fullMonthLabel = v => { const s = String(v||"").trim(); if (!s) return "—";
+    const [m,y] = s.split(/\s+/); return (MONTH_FULL[m]||m) + (y?` ${y}`:""); };       // "Mar 2027" -> "March 2027"
+  /* month + calendar-year options spanning the planned FY and the next two (FY starts April) */
+  function fullMonthItems(baseYear){
+    const by = +baseYear || new Date().getFullYear();
+    const items = [{v:"", label:"None"}];
+    for (let fy = by; fy <= by + 2; fy++){
+      MONTH_ORDER.forEach(m => {
+        const calYear = (m==="Jan"||m==="Feb"||m==="Mar") ? fy+1 : fy;               // Jan–Mar fall into the next calendar year
+        items.push({ v:`${m} ${calYear}`, label:`${MONTH_FULL[m]||m} ${calYear}` });
+      });
+    }
+    return items;
+  }
+  const fselVal = id => { const el = document.getElementById(id); return el ? (el.dataset.value ?? "") : ""; };
+  function fillFsel(id, items, value, onChange){
+    const el = document.getElementById(id); if (!el) return;
+    const norm = items.map(it => (typeof it === "object" ? it : {v:it, label:it}));
+    let cur = value;
+    if (!norm.some(n => String(n.v) === String(cur))) cur = norm.length ? norm[0].v : "";
+    const curItem = norm.find(n => String(n.v) === String(cur)) || {label:""};
+    const noneCls = v => String(v)==="" ? " fsel-none" : "";
+    el.dataset.value = cur;
+    el.innerHTML = `<button type="button" class="fsel-btn"><span class="fsel-label${noneCls(cur)}">${esc(curItem.label || "None")}</span>${chevDown}</button>
+      <div class="fsel-list">${norm.map(n => `<button type="button" data-value="${esc(String(n.v))}" class="${String(n.v)===String(cur)?"sel":""}${noneCls(n.v)}">${esc(n.label || "None")}</button>`).join("")}</div>`;
+    const btn = el.querySelector(".fsel-btn"), list = el.querySelector(".fsel-list");
+    btn.onclick = e => {
+      e.stopPropagation();
+      const wasOpen = el.classList.contains("open");
+      document.querySelectorAll(".fsel.open,.csel.open,.yb-rsel.open").forEach(x => x.classList.remove("open"));
+      if (!wasOpen){
+        el.classList.add("open");
+        el.classList.toggle("fsel--up", (window.innerHeight - btn.getBoundingClientRect().bottom) < 250);   // open upward near the modal's bottom
+        const s = list.querySelector("button.sel"); if (s) list.scrollTop = s.offsetTop - list.clientHeight/2 + s.offsetHeight/2;
+      }
+    };
+    list.querySelectorAll("button").forEach(b => b.onclick = e => {
+      e.stopPropagation();
+      el.dataset.value = b.dataset.value;
+      const lab = el.querySelector(".fsel-label");
+      lab.textContent = b.textContent; lab.classList.toggle("fsel-none", b.dataset.value==="");
+      list.querySelectorAll("button").forEach(x => x.classList.toggle("sel", x===b));
+      el.classList.remove("open");
+      if (typeof onChange === "function") onChange(el.dataset.value);
+    });
+  }
+  function computeVarStatus(plannedDate, actualDate){
+    const p = parseDate(plannedDate), a = parseDate(actualDate);
+    if (!p || !a) return { varianceDays:0, status:"On Track" };
+    const v = Math.round((a - p) / DAY_MS);
+    if (v>0) return { varianceDays:v,  status:`Delayed by ${v} day${v>1?"s":""}` };
+    if (v<0) return { varianceDays:-v, status:`Advanced by ${-v} day${-v>1?"s":""}` };
+    return { varianceDays:0, status:"On Track" };
+  }
+  /* ---- calendar date-picker ---- */
+  const dpVal = id => { const el = document.getElementById(id); return (el && el.dataset.iso) || ""; };
+  function dpSet(id, iso){ const el = document.getElementById(id); if (!el) return; el.dataset.iso = iso || ""; el.value = iso ? dateLabel(iso) : ""; }
+  let calTarget = null, calView = new Date(), calSign = 1;
+  function openCal(input){ calTarget = input; const iso = input.dataset.iso; calView = iso ? parseDate(iso) : new Date(); calSign = 1; renderCal(); positionCal(input); $("#cal-pop").classList.add("open"); }
+  function closeCal(){ $("#cal-pop").classList.remove("open"); calTarget = null; }
+  const addDays = (iso, n) => { const d = parseDate(iso); if (!d) return ""; d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+  function positionCal(input){
+    const r = input.getBoundingClientRect(), pop = $("#cal-pop");
+    const w = Math.max(248, r.width);
+    pop.style.width = w + "px";                                                       // match the field's width
+    const ph = pop.offsetHeight || 320;
+    const below = r.bottom + 6, above = r.top - ph - 6;
+    const top = (below + ph > window.innerHeight - 8 && above >= 8) ? above : below;   // open upward if it would run off the bottom
+    pop.style.top = top + "px";
+    pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + "px";
+  }
+  function renderCal(){
+    const pop = $("#cal-pop"), y = calView.getFullYear(), m = calView.getMonth();
+    const first = new Date(y, m, 1), startDow = (first.getDay() + 6) % 7, days = new Date(y, m+1, 0).getDate();
+    const selIso = calTarget && calTarget.dataset.iso, tIso = todayISO();
+    let cells = "";
+    for (let i=0;i<startDow;i++) cells += `<span class="cal-empty"></span>`;
+    for (let d=1;d<=days;d++){ const iso = `${y}-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+      cells += `<button class="cal-day${iso===selIso?" sel":""}${iso===tIso?" today":""}" data-iso="${iso}">${d}</button>`; }
+
+    /* the actual-open field gets an offset-from-handover panel above the calendar */
+    const isActual = calTarget && calTarget.id === "of-actual";
+    const baseIso  = dpVal("of-ho");
+    const offPanel = !isActual ? "" : `
+      <div class="cal-off">
+        <div class="cal-off-t">Days from handover date</div>
+        <div class="cal-off-r">
+          <span class="cal-sign">
+            <button type="button" data-sign="1" class="${calSign>0?"on":""}">+</button>
+            <button type="button" data-sign="-1" class="${calSign<0?"on":""}">−</button>
+          </span>
+          <input type="number" id="cal-off-n" min="0" step="1" placeholder="0" ${baseIso?"":"disabled"}>
+          <button type="button" class="cal-calc" ${baseIso?"":"disabled"}>Calculate</button>
+        </div>
+        <div class="cal-off-h${baseIso?"":" err"}" id="cal-off-h">${baseIso
+          ? `Handover <b>${esc(dateLabel(baseIso))}</b> - counts ${calSign>0?"forward":"backwards"}.`
+          : `Set a property handover date first.`}</div>
+      </div>`;
+
+    pop.innerHTML = offPanel + `
+      <div class="cal-card">
+        <div class="cal-head">
+          <button class="cal-nav" data-nav="-1">&lsaquo;</button>
+          <span class="cal-title">${first.toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</span>
+          <button class="cal-nav" data-nav="1">&rsaquo;</button>
+        </div>
+        <div class="cal-dow"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+        <div class="cal-grid">${cells}</div>
+        <div class="cal-foot"><button data-clear>Clear</button><button data-today>Today</button></div>
+      </div>`;
+    pop.querySelectorAll(".cal-nav").forEach(b => b.onclick = e => { e.stopPropagation(); calView.setMonth(calView.getMonth() + (+b.dataset.nav)); renderCal(); });
+    pop.querySelectorAll(".cal-day").forEach(b => b.onclick = e => { e.stopPropagation(); dpSet(calTarget.id, b.dataset.iso); updateAuto(); closeCal(); });
+    pop.querySelector("[data-clear]").onclick = e => { e.stopPropagation(); dpSet(calTarget.id, ""); updateAuto(); closeCal(); };
+    pop.querySelector("[data-today]").onclick = e => { e.stopPropagation(); dpSet(calTarget.id, todayISO()); updateAuto(); closeCal(); };
+
+    if (isActual){
+      const numEl = pop.querySelector("#cal-off-n"), hint = pop.querySelector("#cal-off-h");
+      pop.querySelectorAll(".cal-sign button").forEach(b => b.onclick = e => {
+        e.stopPropagation(); calSign = +b.dataset.sign;
+        const keep = numEl ? numEl.value : "";
+        renderCal();                                            // re-render to refresh the sign state + hint
+        const n2 = $("#cal-off-n"); if (n2){ n2.value = keep; n2.focus(); }
+      });
+      const calc = () => {
+        if (!baseIso) return;
+        const n = Math.abs(parseInt(numEl.value, 10));
+        if (!Number.isFinite(n)){ hint.textContent = "Enter a number of days."; hint.classList.add("err"); return; }
+        const iso = addDays(baseIso, calSign * n);
+        dpSet("of-actual", iso); updateAuto();
+        calView = parseDate(iso); renderCal();                  // jump the calendar to the calculated month
+        const n3 = $("#cal-off-n"), h3 = $("#cal-off-h");
+        if (n3) n3.value = n;
+        if (h3){ h3.classList.remove("err"); h3.innerHTML = `Set to <b>${esc(dateLabel(iso))}</b> - ${n === 0 ? "same day as handover" : `${n}d ${calSign>0?"after":"before"} handover`}.`; }
+      };
+      const calcBtn = pop.querySelector(".cal-calc");
+      if (calcBtn) calcBtn.onclick = e => { e.stopPropagation(); calc(); };
+      if (numEl){
+        numEl.onclick = e => e.stopPropagation();
+        numEl.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter"){ e.preventDefault(); calc(); } };
+      }
+    }
+    if (calTarget) positionCal(calTarget);        // height changes with the offset panel, so re-anchor
+  }
+  document.querySelectorAll(".datefield input").forEach(i => { i.addEventListener("click", () => openCal(i)); i.addEventListener("focus", () => openCal(i)); });
+  document.addEventListener("click", e => { if (calTarget && !e.target.closest("#cal-pop") && !e.target.closest(".datefield")) closeCal(); });
+  window.addEventListener("scroll", () => { if (calTarget) positionCal(calTarget); }, true);   // keep the calendar glued to its field while scrolling
+  window.addEventListener("resize", () => { if (calTarget) positionCal(calTarget); });
+
+  function updateAuto(){
+    const p = dpVal("of-planned"), a = dpVal("of-actual"), st = $("#of-status");
+    if (p && a){ const cs = computeVarStatus(p, a), k = statusKind(cs.status); st.innerHTML = `<span class="pill ${k.cls}">${esc(cs.status)}</span>`; }
+    else st.innerHTML = "";
+
+    /* construction days = property handover → actual opening */
+    const box = $("#of-cdays"); if (!box) return;
+    const d = constructionDays({ propertyHandoverDate: dpVal("of-ho"), actualDate: a });
+    const v = box.querySelector(".cd-v"), s = box.querySelector(".cd-s");
+    if (d === null){
+      box.classList.remove("set"); v.textContent = "—";
+      s.textContent = !dpVal("of-ho") ? "needs handover date" : "needs actual open date";
+    } else {
+      box.classList.add("set");
+      v.textContent = `${d} day${Math.abs(d)===1?"":"s"}`;
+      s.textContent = d < 0 ? "opened before handover" : "handover \u2192 opening";
+    }
+  }
+  const groupSpaces = v => { const d = String(v).split(".")[0].replace(/[^\d]/g,""); return d ? d.replace(/\B(?=(\d{3})+(?!\d))/g,",") : ""; };
+  const numFromSpaces = v => +String(v).split(".")[0].replace(/[^\d]/g,"") || 0;
+  const dailyDisplay = v => { const g = groupSpaces(v); return g ? g + ".00 LKR" : ""; };   // "500,000,000.00 LKR"
+  function yearItems(){ const cy = new Date().getFullYear(); const a = []; for (let y=cy-50;y<=cy+50;y++) a.push({v:y, label:fyLabel(y)}); return a; }
+  function openOutletForm(id){
+    const o = id ? OUTLETS.find(x => x.id === id) : null; EDITING = o ? o.id : null;
+    $("#form-title").textContent = o ? `Edit outlet - ${o.name}` : "Add new outlet";
+    $("#of-name").value = o?.name || "";
+    fillFsel("of-format", FORMATS, o?.format || "7K");
+    $("#of-orig-name").value = o?.originalOutlet || "";
+    fillFsel("of-orig-format", [{v:"",label:"None"}, ...FORMATS.map(x => ({v:x, label:x}))], o?.originalFormat || "");
+    const baseYear = o?.year || YEAR || new Date().getFullYear();
+    fillFsel("of-year", yearItems(), baseYear, y => {   // re-anchor the full-revenue month when the FY changes
+      fillFsel("of-ffull", fullMonthItems(y), fselVal("of-ffull"));
+    });
+    dpSet("of-planned", o?.plannedDate || "");
+    dpSet("of-actual",  o?.actualDate || "");
+    dpSet("of-ho",      o?.propertyHandoverDate || "");
+    fillFsel("of-ffull", fullMonthItems(baseYear), firstFull(o || {}));
+    $("#of-daily").value = o?.dailyForecastSale ? dailyDisplay(o.dailyForecastSale) : "";
+    $("#of-notes").value = o?.notes || "";
+    $("#of-msg").className = "msg"; updateAuto();
+    $("#form-ov").classList.add("open");
+  }
+  const dailyEl = $("#of-daily");
+  dailyEl.addEventListener("focus", () => { dailyEl.value = groupSpaces(dailyEl.value); });   // strip ".00 LKR" for editing
+  dailyEl.addEventListener("input", () => { dailyEl.value = groupSpaces(dailyEl.value); });
+  dailyEl.addEventListener("blur",  () => { dailyEl.value = dailyDisplay(dailyEl.value); });   // append ".00 LKR" on leave
+  function closeForm(){ closeCal(); $("#form-ov").classList.remove("open"); }
+  window.openOutletForm = openOutletForm;
+  $("#form-close").onclick = closeForm; $("#form-cancel").onclick = closeForm;
+  $("#form-ov").onclick = e => { if (e.target.id === "form-ov") closeForm(); };
+  $("#form-save").onclick = async () => {
+    const name = $("#of-name").value.trim();
+    if (!name){ $("#of-msg").className = "msg err"; $("#of-msg").textContent = "Outlet name is required."; return; }
+    const pDate = dpVal("of-planned"), aDate = dpVal("of-actual"), hoDate = dpVal("of-ho");
+    const cs = computeVarStatus(pDate, aDate);
+    const pm = parseDate(pDate), am = parseDate(aDate);
+    const data = { name, format:fselVal("of-format"), year:String(fselVal("of-year")||"").trim(),
+      originalOutlet:$("#of-orig-name").value.trim(), originalFormat:fselVal("of-orig-format"),
+      isReplacement: !!$("#of-orig-name").value.trim(),
+      plannedDate:pDate, actualDate:aDate, propertyHandoverDate:hoDate,
+      plannedOpen: pm ? monthAbbr(pm) : "", actualOpen: am ? monthAbbr(am) : "",
+      firstFullMonth:fselVal("of-ffull"),
+      dailyForecastSale: numFromSpaces($("#of-daily").value), notes:$("#of-notes").value.trim(),
+      placeholder:false, varianceDays:cs.varianceDays, status:cs.status };
+    const btn = $("#form-save"); btn.disabled = true; btn.textContent = "Saving…";
+    try { await saveOutlet(EDITING, data); closeForm(); toast(EDITING ? "Outlet updated." : "Outlet added."); }
+    catch(e){ $("#of-msg").className = "msg err"; $("#of-msg").textContent = "Could not save. Try again."; }
+    finally { btn.disabled = false; btn.textContent = "Save Info"; }
+  };
+
+  /* ---- tools menu + multi-select ---- */
+  const toolsMenu = $("#tools-menu");
+  $("#tools-btn").onclick = e => { e.stopPropagation(); toolsMenu.classList.toggle("open"); };
+  toolsMenu.onclick = e => e.stopPropagation();
+  document.addEventListener("click", () => toolsMenu.classList.remove("open"));
+  $("#t-add").onclick = () => { toolsMenu.classList.remove("open"); openOutletForm(null); };
+  $("#t-select").onclick = () => { toolsMenu.classList.remove("open"); enterSelect(); };
+  /* ---- quarterly PPTX export ---- */
+  function openPptxModal(){
+    toolsMenu.classList.remove("open");
+    const base = (YMODE==="single" ? +YEAR : YMODE==="range" ? +YR_END : (OUTLETS[0]?.year || new Date().getFullYear()));
+    fillFsel("pptx-year", yearItems(), base);
+    $("#pptx-ov").classList.add("open");
+  }
+  function closePptxModal(){ $("#pptx-ov").classList.remove("open"); }
+  $("#t-pptx").onclick = openPptxModal;
+  $("#pptx-close").onclick = closePptxModal;
+  $("#pptx-cancel").onclick = closePptxModal;
+  $("#pptx-ov").onclick = e => { if (e.target.id === "pptx-ov") closePptxModal(); };
+  async function runPptxExport(builder, btn){
+    const both = [$("#pptx-go-financial"), $("#pptx-go-openings")];
+    const y = +fselVal("pptx-year") || new Date().getFullYear();
+    const label = btn.querySelector(".pc-txt strong"), original = label.textContent;
+    both.forEach(b => b.disabled = true); label.textContent = "Generating…";
+    try { await builder(y); closePptxModal(); toast("PowerPoint exported."); }
+    catch(e){ console.error(e); toast("Export failed. Try again.", "err"); }
+    finally { both.forEach(b => b.disabled = false); label.textContent = original; }
+  }
+  $("#pptx-go-financial").onclick = () => runPptxExport(exportQuarterlyPptx, $("#pptx-go-financial"));
+  $("#pptx-go-openings").onclick  = () => runPptxExport(exportOpeningsPptx,  $("#pptx-go-openings"));
+  function moneyPlain(n){ return "LKR " + (Number(n)||0).toLocaleString("en-US"); }
+  function loadImg(url){
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => { try { const c = document.createElement("canvas");
+        c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img,0,0);
+        res({ data:c.toDataURL("image/png"), ar: img.naturalWidth/img.naturalHeight }); } catch(e){ res(null); } };
+      img.onerror = () => res(null);
+      img.src = url;
+    });
+  }
+  /* ---- shared PPTX setup (layout, palette, logos, cover + closing slides) ---- */
+  const PPTX_QUARTERS = [
+    ["Quarter 1", "April – June",       ["Apr","May","Jun"]],
+    ["Quarter 2", "July – September",   ["Jul","Aug","Sep"]],
+    ["Quarter 3", "October – December", ["Oct","Nov","Dec"]],
+    ["Quarter 4", "January – March",    ["Jan","Feb","Mar"]],
+  ];
+  async function pptxCommon(fy){
+    const P = window.PptxGenJS || window.pptxgen || window.Pptxgen;
+    if (!P){ toast("PowerPoint library still loading — try again in a moment.", "err"); throw new Error("PptxGenJS not loaded"); }
+    const pptx = new P();
+    pptx.defineLayout({ name:"W16x9", width:13.333, height:7.5 });
+    pptx.layout = "W16x9";
+    pptx.author = "Keells New Outlets Tracker"; pptx.company = "Jaykay Marketing Services (Pvt) Limited";
+    const c = { GREEN:"0A5B45", DARK:"09523F", ACC:"60BB47", INK:"1B2620", MUT:"6C7771", LINE:"E2EAE5",
+                BG:"F1F5F2", ZEBRA:"F6F9F7", RED:"B3261E", GRN:"1E7A46", GREY:"9AA39D", W:13.333, FONT:"Segoe UI",
+                foot:"Jaykay Marketing Services (Pvt) Limited" };
+    const logo = await loadImg("assets/logo-full-white.png");                 // white Keells logo for dark/green slides
+    const logoGreen = await loadImg("assets/logo-full-green.png");            // green Keells logo for the white cover band
+    const putLogo = (s, x, y, h) => { if (logo) s.addImage({ data:logo.data, x, y, w:h*logo.ar, h }); };
+    const list = OUTLETS.filter(o => String(o.year) === String(fy));
+    const fyStr = fyLabel(fy);
+    const footer = s => {
+      s.addShape(pptx.ShapeType.line, { x:0.55, y:6.95, w:c.W-1.1, h:0, line:{ color:c.LINE, width:1 } });
+      s.addText(c.foot, { x:0.55, y:7.0, w:8, h:0.3, fontFace:c.FONT, fontSize:9, color:c.MUT, align:"left" });
+      s.addText(`New Outlets · FY ${fyStr}`, { x:c.W-4.55, y:7.0, w:4, h:0.3, fontFace:c.FONT, fontSize:9, color:c.MUT, align:"right" });
+    };
+    return { pptx, list, fyStr, logo, logoGreen, putLogo, footer, ...c };
+  }
+  function addCoverSlide(ctx){
+    const { pptx, W, FONT, ACC, DARK, list, fyStr, logoGreen, foot } = ctx;
+    const c = pptx.addSlide(); c.background = { color:DARK };
+    c.addShape(pptx.ShapeType.ellipse, { x:8.9, y:3.2, w:6.9, h:6.9, fill:{ color:"0B5842" } });      // subtle tonal depth
+    c.addShape(pptx.ShapeType.rect, { x:0, y:0, w:W, h:2.3, fill:{ color:"FFFFFF" } });                // white header band
+    c.addShape(pptx.ShapeType.rect, { x:0, y:2.3, w:W, h:0.07, fill:{ color:ACC } });                  // green accent underline
+    if (logoGreen) c.addImage({ data:logoGreen.data, x:0.91, y:0.57, w:1.07*logoGreen.ar, h:1.07 });
+    c.addText("QUARTERLY SUMMARY", { x:0.82, y:3.35, w:9, h:0.42, fontFace:FONT, fontSize:14, color:ACC, bold:true, charSpacing:4 });
+    c.addText("NEW OUTLET OPENINGS", { x:0.78, y:3.75, w:9.6, h:1.0, fontFace:FONT, fontSize:46, color:"FFFFFF", bold:true });
+    c.addShape(pptx.ShapeType.roundRect, { x:0.77, y:4.84, w:3.58, h:0.66, rectRadius:0.33, fill:{ color:"0C6A50" }, line:{ color:"49A07E", width:1.25 } });
+    c.addText(`FINANCIAL YEAR ${fyStr}`, { x:0.68, y:4.84, w:3.75, h:0.66, fontFace:FONT, fontSize:16, color:"FFFFFF", bold:true, align:"center", valign:"middle", charSpacing:1 });
+    c.addText(`${list.length} OUTLET${list.length===1?"":"S"} IN PLAN`, { x:0.8, y:5.82, w:2.15, h:0.42, fontFace:FONT, fontSize:13.5, color:"E7F1EC", bold:true });
+    c.addText(foot, { x:6.63, y:6.72, w:6, h:0.4, fontFace:FONT, fontSize:11, color:"9FB8AC", align:"right" });
+  }
+  function addThankYouSlide(ctx){
+    const { pptx, W, FONT, GREEN, ACC, logo, putLogo, foot } = ctx;
+    const t = pptx.addSlide(); t.background = { color:GREEN };
+    t.addShape(pptx.ShapeType.rect, { x:0, y:0, w:W, h:4.8, fill:{ color:"FFFFFF" } });                // white upper area
+    t.addShape(pptx.ShapeType.rect, { x:0, y:4.73, w:W, h:0.07, fill:{ color:ACC } });                 // green accent underline
+    t.addText("THANK YOU!", { x:0.9, y:1.7, w:11.5, h:1.6, fontFace:FONT, fontSize:56, color:GREEN, bold:true, align:"center", valign:"middle" });
+    const tlh = 0.52, tlw = (logo ? logo.ar : 3.2) * tlh;
+    putLogo(t, W/2 - tlw/2, 5.72, tlh);
+    t.addText(foot, { x:0.9, y:6.34, w:11.5, h:0.4, fontFace:FONT, fontSize:12, color:"CFE6D9", align:"center" });
+  }
+  function pptxQuarterHeader(ctx, s, q, span){
+    const { pptx, W, FONT, GREEN, ACC, fyStr, putLogo } = ctx;
+    s.addShape(pptx.ShapeType.rect, { x:0, y:0, w:W, h:1.4, fill:{ color:GREEN } });
+    s.addShape(pptx.ShapeType.rect, { x:0, y:1.4, w:W, h:0.06, fill:{ color:ACC } });
+    s.addText(`${q.toUpperCase()}  ·  FY ${fyStr}`, { x:0.6, y:0.26, w:9, h:0.4, fontFace:FONT, fontSize:12.5, color:"CFE6D9", bold:true, charSpacing:2 });
+    s.addText(span, { x:0.6, y:0.62, w:10, h:0.6, fontFace:FONT, fontSize:25, color:"FFFFFF", bold:true });
+    putLogo(s, W-2.25, 0.42, 0.56);
+  }
+
+  /* ==================== DECK 1 — quarterly financial summary ==================== */
+  async function exportQuarterlyPptx(fy){
+    const ctx = await pptxCommon(fy);
+    const { pptx, W, FONT, DARK, ACC, INK, MUT, LINE, BG, ZEBRA, RED, GRN, list, fyStr, footer } = ctx;
+    addCoverSlide(ctx);
+
+    PPTX_QUARTERS.forEach(([q, span, months]) => {
+      const s = pptx.addSlide(); s.background = { color:"FFFFFF" };
+      pptxQuarterHeader(ctx, s, q, span);
+
+      const qList = list.filter(o => months.includes(openMonth(o)));
+      qList.sort((a,b) => {                                              // earliest planned open first
+        const ak = a.plannedDate ? +parseDate(a.plannedDate) : (mi(a.plannedOpen)<0?9e15:mi(a.plannedOpen));
+        const bk = b.plannedDate ? +parseDate(b.plannedDate) : (mi(b.plannedOpen)<0?9e15:mi(b.plannedOpen));
+        return ak - bk;
+      });
+      const loss = qList.reduce((t,o) => t + revLoss(o), 0);
+      const gain = qList.reduce((t,o) => t + revGain(o), 0);
+      const net  = loss - gain;                                         // + = net revenue lost, − = net revenue gained
+      const netTxt = (net>0?"−":net<0?"+":"") + moneyPlain(Math.round(Math.abs(net)));
+      const NRED="FF6F61", NGRN="5ED88F";
+      const kpis = [
+        { l:"Outlets opening this quarter", v:String(qList.length), col:DARK },
+        { l:"Revenue lost (delays)", v:"−"+moneyPlain(Math.round(loss)), col:RED },
+        { l:"Revenue gained (early)", v:"+"+moneyPlain(Math.round(gain)), col:GRN },
+        { l:"Net revenue impact", v:netTxt, dark:true, vcol:(net>0?NRED:net<0?NGRN:"FFFFFF") },
+      ];
+      kpis.forEach((k, i) => {
+        const x = 0.6 + i * 3.06, w = 2.86;
+        if (k.dark){
+          s.addShape(pptx.ShapeType.roundRect, { x, y:1.72, w, h:1.18, rectRadius:0.09, fill:{ color:DARK }, line:{ color:DARK, width:1 } });
+          s.addText(k.v, { x:x+0.28, y:1.9, w:w-0.5, h:0.5, fontFace:FONT, fontSize:16, color:k.vcol, bold:true });
+          s.addText(k.l, { x:x+0.28, y:2.42, w:w-0.5, h:0.42, fontFace:FONT, fontSize:9, color:"CFE6D9" });
+        } else {
+          s.addShape(pptx.ShapeType.roundRect, { x, y:1.72, w, h:1.18, rectRadius:0.09, fill:{ color:BG }, line:{ color:LINE, width:1 } });
+          s.addShape(pptx.ShapeType.roundRect, { x:x+0.16, y:1.9, w:0.07, h:0.82, rectRadius:0.03, fill:{ color:k.col } });
+          s.addText(k.v, { x:x+0.34, y:1.9, w:w-0.5, h:0.5, fontFace:FONT, fontSize:16, color:k.col, bold:true });
+          s.addText(k.l, { x:x+0.34, y:2.42, w:w-0.5, h:0.42, fontFace:FONT, fontSize:9, color:MUT });
+        }
+      });
+
+      const tX=0.6, tY=3.18, tW=12.13, maxRows=8;
+      const shown = qList.slice(0, maxRows), rowH=0.36, tH=0.42 + shown.length*rowH + 0.12;
+      s.addShape(pptx.ShapeType.roundRect, { x:tX, y:tY, w:tW, h:Math.max(tH,1.0), rectRadius:0.1, fill:{ color:"FFFFFF" }, line:{ color:LINE, width:1.25 } });
+
+      const cols = ["Outlet","Format","Planned open","Actual open","Daily forecast","Variance","Revenue impact"];
+      const colW = [2.75,0.95,1.8,1.8,1.62,1.02,1.63];
+      const alignFor = ci => ci===0 ? "left" : (ci===2||ci===3||ci===4||ci===6) ? "right" : "center";
+      const th = cols.map((t,ci) => ({ text:t, options:{ bold:true, color:"FFFFFF", fill:{ color:DARK }, fontSize:9.5,
+        fontFace:FONT, align: alignFor(ci), valign:"middle", margin:[2,6,2,6] } }));
+      const body = shown.map((o, ri) => {
+        const sv = signedVariance(o), imp = revImpact(o), has = hasForecast(o);
+        const bg = ri%2 ? ZEBRA : "FFFFFF";
+        const cell = (text, opt={}) => ({ text, options:{ fontFace:FONT, fontSize:9.5, color:INK, fill:{ color:bg }, valign:"middle", margin:[2,6,2,6], ...opt } });
+        return [
+          cell(o.name||"—", { bold:true }),
+          cell(o.format||"—", { align:"center" }),
+          cell(o.plannedDate ? dateFull(o.plannedDate) : (monthLabel(o.plannedOpen)||"—"), { align:"right" }),
+          cell(o.actualDate ? dateFull(o.actualDate) : (monthLabel(o.actualOpen)||"—"), { align:"right" }),
+          cell(has ? moneyPlain(dailyForecast(o)) : "", { align:"right" }),
+          cell((sv>0?"+":"")+sv+" d", { align:"center", color: sv>0?RED:sv<0?GRN:MUT }),
+          cell(has ? (imp>0?"−"+moneyPlain(Math.round(imp)):imp<0?"+"+moneyPlain(Math.round(-imp)):moneyPlain(0)) : "",
+            { align:"right", bold:true, color: !has?INK:imp>0?RED:imp<0?GRN:MUT }),
+        ];
+      });
+      const rows = shown.length ? [th, ...body]
+        : [th, [{ text:"No outlets scheduled to open this quarter.", options:{ colspan:7, italic:true, align:"center", color:MUT, fontFace:FONT, fontSize:10.5, fill:{ color:"FFFFFF" }, margin:[6,6,6,6] } }]];
+      s.addTable(rows, { x:tX+0.1, y:tY+0.1, w:tW-0.2, colW:colW.map(cw => cw*(tW-0.2)/colW.reduce((a,b)=>a+b,0)),
+        rowH, valign:"middle", border:{ type:"none" }, autoPage:false });
+      if (qList.length > maxRows) s.addText(`+ ${qList.length-maxRows} more outlet(s) in this quarter`,
+        { x:tX, y:tY+tH+0.06, w:11, h:0.3, fontFace:FONT, fontSize:9, italic:true, color:MUT });
+      footer(s);
+    });
+
+    addThankYouSlide(ctx);
+    await pptx.writeFile({ fileName:`Keells New Outlets - FY ${fyStr} Quarterly Summary.pptx` });
+  }
+
+  /* ==================== DECK 2 — planned vs actual openings (no money / delays) ==================== */
+  async function exportOpeningsPptx(fy){
+    const ctx = await pptxCommon(fy);
+    const { pptx, W, FONT, GREEN, DARK, ACC, INK, MUT, LINE, GREY, list, fyStr } = ctx;
+    const actualMonthOf = o => o.actualOpen || (o.actualDate ? monthAbbr(parseDate(o.actualDate)) : "");
+    const HEAD_GREY = "A6ADA6", RULE = "ECEFEC";
+    addCoverSlide(ctx);
+
+    const AX = 0.6, AW = W - 1.2, COLGAP = 0.3, CARD_H = 2.0, HEAD_H = 0.42, ROWS = 5;
+    const calYear = m => (["Jan","Feb","Mar"].includes(m) ? fy+1 : fy);
+
+    /* one month column: coloured header + ruled body listing that month's outlets */
+    function monthColumn(s, x, y, cardW, m, outlets, side){
+      const headFill = side==="actual" ? ACC : HEAD_GREY;
+      const dateOf = o => side==="actual"
+        ? (o.actualDate ? dateLabel(o.actualDate) : (monthLabel(o.actualOpen)||""))
+        : (o.plannedDate ? dateLabel(o.plannedDate) : (monthLabel(o.plannedOpen)||""));
+      /* card + header (rounded top, squared bottom) */
+      s.addShape(pptx.ShapeType.roundRect, { x, y, w:cardW, h:CARD_H, rectRadius:0.09, fill:{ color:"FFFFFF" }, line:{ color:LINE, width:1.25 },
+        shadow:{ type:"outer", color:"1B2620", opacity:0.09, blur:5, offset:2, angle:90 } });
+      s.addShape(pptx.ShapeType.roundRect, { x, y, w:cardW, h:HEAD_H, rectRadius:0.09, fill:{ color:headFill } });
+      s.addShape(pptx.ShapeType.rect,      { x, y:y+HEAD_H-0.1, w:cardW, h:0.1, fill:{ color:headFill } });
+      s.addText(`${(MONTH_FULL[m]||m).toUpperCase()} ${calYear(m)}`,
+        { x, y, w:cardW, h:HEAD_H, fontFace:FONT, fontSize:11.5, bold:true, color:INK, align:"center", valign:"middle", charSpacing:1.5 });
+
+      /* ruled rows */
+      const padX = 0.16, dateW = 1.12;
+      const regTop = y + HEAD_H + 0.05, regBot = y + CARD_H - 0.08, rowH = (regBot - regTop) / ROWS;
+      for (let i=0;i<ROWS;i++){
+        const ry = regTop + i*rowH;
+        s.addShape(pptx.ShapeType.line, { x:x+padX, y:ry+rowH, w:cardW-2*padX, h:0, line:{ color:RULE, width:1 } });   // row underline
+      }
+      const cap = outlets.length > ROWS ? ROWS-1 : outlets.length;
+      for (let i=0;i<cap;i++){
+        const o = outlets[i], ry = regTop + i*rowH;
+        s.addText([{ text:o.name || "—", options:{ bold:true, color:INK, fontSize:10.5 } },
+                   { text:`   ${o.format || "—"}`, options:{ color:MUT, fontSize:8.5, bold:true } }],
+          { x:x+padX, y:ry, w:cardW-2*padX-dateW, h:rowH, fontFace:FONT, valign:"middle", align:"left", shrinkText:true });
+        s.addText(dateOf(o), { x:x+cardW-padX-dateW, y:ry, w:dateW, h:rowH, fontFace:FONT, fontSize:9, color:MUT, align:"right", valign:"middle" });
+      }
+      if (outlets.length > ROWS){
+        const ry = regTop + (ROWS-1)*rowH;
+        s.addText(`+ ${outlets.length-(ROWS-1)} more`, { x:x+padX, y:ry, w:cardW-2*padX, h:rowH, fontFace:FONT, fontSize:9, italic:true, color:MUT, align:"left", valign:"middle" });
+      }
+    }
+
+    function section(s, label, side, y, months){
+      const accent = side==="actual" ? ACC : GREY;
+      s.addShape(pptx.ShapeType.roundRect, { x:AX, y:y+0.02, w:0.2, h:0.26, rectRadius:0.04, fill:{ color:accent } });
+      s.addText(label, { x:AX+0.3, y:y-0.04, w:6, h:0.34, fontFace:FONT, fontSize:14, bold:true, color:INK, charSpacing:2.5, valign:"middle" });
+      const cardW = (AW - 2*COLGAP) / 3, cardY = y + 0.36;
+      months.forEach((m, i) => {
+        const x = AX + i*(cardW+COLGAP);
+        const src = side==="actual"
+          ? list.filter(o => actualMonthOf(o)===m).sort((a,b)=> (a.actualDate?+parseDate(a.actualDate):9e15)-(b.actualDate?+parseDate(b.actualDate):9e15))
+          : list.filter(o => openMonth(o)===m).sort((a,b)=> (a.plannedDate?+parseDate(a.plannedDate):9e15)-(b.plannedDate?+parseDate(b.plannedDate):9e15));
+        monthColumn(s, x, cardY, cardW, m, src, side);
+      });
+    }
+
+    PPTX_QUARTERS.forEach(([q, span, months]) => {
+      const s = pptx.addSlide(); s.background = { color:"FFFFFF" };
+      pptxQuarterHeader(ctx, s, q, span);
+
+      section(s, "PLANNED", "planned", 1.60, months);
+      s.addShape(pptx.ShapeType.line, { x:AX, y:4.12, w:AW, h:0, line:{ color:LINE, width:1.25 } });
+      section(s, "ACTUAL",  "actual",  4.26, months);
+
+      const pc = months.reduce((t,m)=> t + list.filter(o => openMonth(o)===m).length, 0);
+      const ac = months.reduce((t,m)=> t + list.filter(o => actualMonthOf(o)===m).length, 0);
+      const dv = ac - pc;
+
+      /* summary footer bar */
+      const barY=6.82, barH=0.68;
+      s.addShape(pptx.ShapeType.rect, { x:0, y:barY-0.06, w:W, h:0.06, fill:{ color:ACC } });         // bright accent line
+      s.addShape(pptx.ShapeType.rect, { x:0, y:barY, w:W, h:barH, fill:{ color:DARK } });
+      s.addText([{ text:"PLANNED OPENINGS   ", options:{ fontSize:12, color:"CFE6D9", bold:true, charSpacing:1 } },
+                 { text:String(pc), options:{ fontSize:17, color:"FFFFFF", bold:true } }],
+        { x:0.62, y:barY, w:4.4, h:barH, valign:"middle", fontFace:FONT });
+      s.addText([{ text:"ACTUAL OPENINGS   ", options:{ fontSize:12, color:"CFE6D9", bold:true, charSpacing:1 } },
+                 { text:String(ac), options:{ fontSize:17, color:"FFFFFF", bold:true } }],
+        { x:5.05, y:barY, w:4.4, h:barH, valign:"middle", align:"center", fontFace:FONT });
+      const vTxt = dv>0?`+${dv}`:dv<0?`${dv}`:"±0", vcol = dv>0?ACC:dv<0?"FF9F94":"FFFFFF";
+      s.addText([{ text:"VARIANCE   ", options:{ fontSize:12, color:"CFE6D9", bold:true, charSpacing:1 } },
+                 { text:vTxt, options:{ fontSize:18, color:vcol, bold:true } }],
+        { x:W-3.4, y:barY, w:2.78, h:barH, valign:"middle", align:"right", fontFace:FONT });
+    });
+
+    /* ---- full-year overview: one slide summarising the whole FY ---- */
+    const ovs = pptx.addSlide(); ovs.background = { color:"FFFFFF" };
+    ovs.addShape(pptx.ShapeType.rect, { x:0, y:0, w:W, h:1.4, fill:{ color:GREEN } });
+    ovs.addShape(pptx.ShapeType.rect, { x:0, y:1.4, w:W, h:0.06, fill:{ color:ACC } });
+    ovs.addText(`FULL YEAR OVERVIEW  ·  FY ${fyStr}`, { x:0.6, y:0.26, w:9, h:0.4, fontFace:FONT, fontSize:12.5, color:"CFE6D9", bold:true, charSpacing:2 });
+    ovs.addText("Planned vs Actual Openings", { x:0.6, y:0.62, w:10, h:0.6, fontFace:FONT, fontSize:25, color:"FFFFFF", bold:true });
+    ctx.putLogo(ovs, W-2.25, 0.42, 0.56);
+
+    const plannedBy = MONTH_ORDER.map(m => list.filter(o => openMonth(o)===m).length);
+    const actualBy  = MONTH_ORDER.map(m => list.filter(o => actualMonthOf(o)===m).length);
+    const totP = plannedBy.reduce((a,b)=>a+b,0), totA = actualBy.reduce((a,b)=>a+b,0), totV = totA - totP;
+
+    /* KPI row */
+    const kp = [
+      { l:"Total planned openings", v:String(totP), col:GREY },
+      { l:"Total actual openings",  v:String(totA), col:ACC  },
+      { l:"Variance", v:(totV>0?`+${totV}`:totV<0?`${totV}`:"±0"), dark:true, vcol:(totV>0?"5ED88F":totV<0?"FF9F94":"FFFFFF") },
+    ];
+    kp.forEach((k, i) => {
+      const x = 0.6 + i*4.12, w = 3.85;
+      if (k.dark){
+        ovs.addShape(pptx.ShapeType.roundRect, { x, y:1.68, w, h:1.05, rectRadius:0.09, fill:{ color:DARK }, line:{ color:DARK, width:1 } });
+        ovs.addText(k.v, { x:x+0.26, y:1.82, w:w-0.5, h:0.46, fontFace:FONT, fontSize:19, color:k.vcol, bold:true });
+        ovs.addText(k.l, { x:x+0.26, y:2.3,  w:w-0.5, h:0.34, fontFace:FONT, fontSize:9.5, color:"CFE6D9" });
+      } else {
+        ovs.addShape(pptx.ShapeType.roundRect, { x, y:1.68, w, h:1.05, rectRadius:0.09, fill:{ color:"F1F5F2" }, line:{ color:LINE, width:1 } });
+        ovs.addShape(pptx.ShapeType.roundRect, { x:x+0.15, y:1.84, w:0.07, h:0.73, rectRadius:0.03, fill:{ color:k.col } });
+        ovs.addText(k.v, { x:x+0.32, y:1.82, w:w-0.5, h:0.46, fontFace:FONT, fontSize:19, color:INK, bold:true });
+        ovs.addText(k.l, { x:x+0.32, y:2.3,  w:w-0.5, h:0.34, fontFace:FONT, fontSize:9.5, color:MUT });
+      }
+    });
+
+    /* month-by-month grouped bar chart (native, editable in PowerPoint) */
+    ovs.addShape(pptx.ShapeType.roundRect, { x:0.6, y:2.92, w:W-1.2, h:2.78, rectRadius:0.1, fill:{ color:"FFFFFF" }, line:{ color:LINE, width:1.25 } });
+    ovs.addText("OPENINGS BY MONTH", { x:0.82, y:3.02, w:6, h:0.28, fontFace:FONT, fontSize:9.5, bold:true, color:MUT, charSpacing:1.5 });
+    ovs.addChart(pptx.ChartType.bar, [
+      { name:"Planned", labels:MONTH_ORDER.slice(), values:plannedBy },
+      { name:"Actual",  labels:MONTH_ORDER.slice(), values:actualBy  },
+    ], { x:0.72, y:3.28, w:W-1.44, h:2.3, barDir:"col", barGrouping:"clustered", barGapWidthPct:60,
+         chartColors:[GREY, ACC], showLegend:true, legendPos:"t", legendFontSize:9, legendFontFace:FONT,
+         showValue:false, catAxisLabelFontSize:9.5, catAxisLabelFontFace:FONT, catAxisLabelColor:MUT,
+         valAxisLabelFontSize:9, valAxisLabelFontFace:FONT, valAxisLabelColor:MUT,
+         valAxisMinVal:0, valAxisMajorUnit:1, valGridLine:{ color:"EEF2EF", style:"solid", size:1 },
+         catGridLine:{ style:"none" }, border:{ pt:0, color:"FFFFFF" }, dataBorder:{ pt:0, color:"FFFFFF" } });
+
+    /* quarter strip */
+    PPTX_QUARTERS.forEach(([q, span, months], i) => {
+      const x = 0.6 + i*3.06, w = 2.86, qy = 5.86;
+      const qp = months.reduce((t,m)=> t + list.filter(o => openMonth(o)===m).length, 0);
+      const qa = months.reduce((t,m)=> t + list.filter(o => actualMonthOf(o)===m).length, 0);
+      const qv = qa - qp;
+      ovs.addShape(pptx.ShapeType.roundRect, { x, y:qy, w, h:0.86, rectRadius:0.09, fill:{ color:"F6F9F7" }, line:{ color:LINE, width:1 } });
+      ovs.addText(q.toUpperCase(), { x:x+0.16, y:qy+0.08, w:w-0.32, h:0.26, fontFace:FONT, fontSize:9, bold:true, color:MUT, charSpacing:1.2 });
+      ovs.addText([{ text:`${qp}`, options:{ fontSize:14, bold:true, color:INK } },
+                   { text:"  planned    ", options:{ fontSize:8.5, color:MUT } },
+                   { text:`${qa}`, options:{ fontSize:14, bold:true, color:"3F8F3F" } },
+                   { text:"  actual", options:{ fontSize:8.5, color:MUT } }],
+        { x:x+0.16, y:qy+0.34, w:w-0.75, h:0.42, fontFace:FONT, valign:"middle", align:"left" });
+      ovs.addText(qv>0?`+${qv}`:qv<0?`${qv}`:"±0",
+        { x:x+w-0.66, y:qy+0.34, w:0.52, h:0.42, fontFace:FONT, fontSize:12, bold:true,
+          color: qv>0?"1E7A46":qv<0?"B3261E":MUT, align:"right", valign:"middle" });
+    });
+    ctx.footer(ovs);
+
+    addThankYouSlide(ctx);
+    await pptx.writeFile({ fileName:`Keells New Outlets - FY ${fyStr} Openings Summary.pptx` });
+  }
+  function gotoOutlets(){ const b = $$("#nav .navitem").find(x => x.dataset.view === "outlets"); if (b) b.click(); }
+  function enterSelect(){ SELMODE = true; SELECTED.clear();
+    MODEWISE = "outlet"; $$("#modewise .mw-tab").forEach(x => x.classList.toggle("on", x.dataset.mode==="outlet"));
+    gotoOutlets(); renderOutlets(); updateSelbar(); }
+  function exitSelect(){ SELMODE = false; SELECTED.clear(); renderOutlets(); updateSelbar(); }
+  function updateSelbar(){
+    $("#sel-count").textContent = `${SELECTED.size} selected`;
+    $("#selbar").classList.toggle("show", SELMODE);
+    $("#sel-del").disabled = SELECTED.size === 0;
+  }
+  $("#sel-cancel").onclick = exitSelect;
+  $("#sel-del").onclick = async () => {
+    if (!SELECTED.size) return;
+    const n = SELECTED.size;
+    const ok = await confirmModal({ title:`Delete ${n} outlet${n>1?"s":""}?`, message:"The selected outlets will be permanently removed. This cannot be undone.", okText:"Delete selected" });
+    if (!ok) return;
+    const ids = [...SELECTED]; $("#sel-del").disabled = true;
+    try { for (const id of ids) await deleteOutlet(id); exitSelect(); toast(`${n} outlet${n>1?"s":""} deleted.`); }
+    catch(e){ toast("Some deletions failed.", "err"); updateSelbar(); }
+  };
+  document.addEventListener("keydown", e => { if (e.key==="Escape"){ closeDetail(); closeForm(); } });
+
+  /* ====================================================================
+     FINANCIALS
+     ==================================================================== */
+  function renderFinancials(){
+    const list = filteredByYear();
+    const sortMode = (document.getElementById("fin-sort")?.dataset.value) || "impact";
+    let impacted = list.filter(o => Math.abs(signedVariance(o)) > 0);
+    impacted.sort((a,b) =>
+      sortMode==="name"     ? (a.name||"").localeCompare(b.name||"") :
+      sortMode==="variance" ? Math.abs(signedVariance(b)) - Math.abs(signedVariance(a)) :
+      sortMode==="loss"     ? revImpact(b) - revImpact(a) :
+      sortMode==="gain"     ? revImpact(a) - revImpact(b) :
+                              Math.abs(revImpact(b)) - Math.abs(revImpact(a)));   // impact (default)
+    const totalLoss = list.reduce((s,o) => s + revLoss(o), 0);
+    const totalGain = list.reduce((s,o) => s + revGain(o), 0);
+    const net = totalLoss - totalGain;                    // + = net revenue lost, - = net revenue gained
+    const nDelayed = list.filter(o => signedVariance(o) > 0).length;
+    const nAdvanced = list.filter(o => signedVariance(o) < 0).length;
+
+    $("#fin-lost").innerHTML = `<span class="fkpi-l">Revenue lost · ${nDelayed} delayed</span><span class="fkpi-v neg">−${money(totalLoss)}</span>`;
+    $("#fin-gain").innerHTML = `<span class="fkpi-l">Revenue gained · ${nAdvanced} advanced</span><span class="fkpi-v pos">+${money(totalGain)}</span>`;
+    const netCls = net>0 ? "neg" : net<0 ? "pos" : "";
+    $("#fin-net").innerHTML = `<span class="fkpi-l">Net revenue impact (est.)</span><span class="fkpi-v ${netCls}">${(net>0?"−":net<0?"+":"")}${money(Math.abs(net))}</span>`;
+
+    $("#fin-rows").innerHTML = impacted.length ? impacted.map(o => {
+      const sv = signedVariance(o), imp = revImpact(o), has = hasForecast(o);
+      const cls = sv>0?"pos":sv<0?"neg":"zero", vTxt = sv>0?`+${sv}`:`${sv}`;
+      const dailyCell = has ? money(dailyForecast(o)) : "—";
+      const impCell = !has ? "—" : imp>0 ? `−${money(imp)}` : imp<0 ? `+${money(-imp)}` : money(0);
+      const impCol = !has ? "var(--text-light)" : imp>0 ? "var(--c-danger)" : imp<0 ? "var(--c-success)" : "var(--text-muted)";
+      return `<tr>
+        <td class="cell-name">${esc(o.name)}</td>
+        <td class="tc"><span class="tag">${esc(o.format||"—")}</span></td>
+        <td class="tc"><span class="var ${cls}">${vTxt}</span></td>
+        <td class="tc num">${dailyCell}</td>
+        <td class="tr num" style="font-weight:800;color:${impCol}">${impCell}</td>
+      </tr>`;
+    }).join("") : `<tr><td colspan="5" class="empty">Every outlet is on plan in this view — no revenue impact.</td></tr>`;
+  }
+
+  /* ====================================================================
+     TRENDS
+     ==================================================================== */
+  function renderTrends(){ return;   // section replaced with placeholder
+    const list = filteredByYear();
+    /* cumulative planned vs actual */
+    let cp=0, ca=0;
+    const cumP = MONTH_ORDER.map(m => (cp += list.filter(o => o.plannedOpen===m).length));
+    const cumA = MONTH_ORDER.map(m => (ca += list.filter(o => (o.actualOpen||monthPart(firstFull(o)))===m).length));
+    paint("c-cumulative", {
+      type:"line",
+      data:{ labels:MONTH_ORDER, datasets:[
+        { label:"Planned", data:cumP, borderColor:C.neutral, backgroundColor:"transparent", borderDash:[5,4], tension:.3, pointRadius:2 },
+        { label:"Actual / Adjusted", data:cumA, borderColor:C.green, backgroundColor:"rgba(96,187,71,.12)", fill:true, tension:.3, pointRadius:2 },
+      ]},
+      options:{ responsive:true, maintainAspectRatio:false,
+        plugins:{ legend:{ position:"bottom", labels:{ usePointStyle:true, pointStyle:"circle", padding:16 } } },
+        scales:{ x:{ grid:{ display:false } }, y:{ beginAtZero:true, ticks:{ precision:0 }, grid:{ color:C.grid } } } }
+    });
+
+    /* variance buckets */
+    const buckets = { "Advanced":0, "On plan":0, "Late 1 mo":0, "Late 2 mo":0, "Late 3+ mo":0 };
+    list.forEach(o => { const v = signedVariance(o);
+      if (v<0) buckets["Advanced"]++; else if (v===0) buckets["On plan"]++;
+      else if (v===1) buckets["Late 1 mo"]++; else if (v===2) buckets["Late 2 mo"]++; else buckets["Late 3+ mo"]++; });
+    paint("c-variance", {
+      type:"bar",
+      data:{ labels:Object.keys(buckets), datasets:[{ data:Object.values(buckets),
+        backgroundColor:[C.info,C.green,C.warn,"#cf7e2a",C.danger], borderRadius:6, maxBarThickness:48 }]},
+      options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } },
+        scales:{ x:{ grid:{ display:false } }, y:{ beginAtZero:true, ticks:{ precision:0 }, grid:{ color:C.grid } } } }
+    });
+
+    /* lost turnover by format */
+    const fmts = [...new Set(list.map(o => o.format).filter(Boolean))].sort();
+    paint("c-lossfmt", {
+      type:"bar",
+      data:{ labels:fmts, datasets:[{ label:"Lost turnover",
+        data:fmts.map(f => list.filter(o => o.format===f).reduce((s,o)=>s+lostTurnover(o),0)),
+        backgroundColor:C.danger, borderRadius:6, maxBarThickness:46 }]},
+      options:{ indexAxis:"y", responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false },
+        tooltip:{ callbacks:{ label:c => money(c.raw) } } },
+        scales:{ x:{ beginAtZero:true, grid:{ color:C.grid }, ticks:{ callback:v => money(v) } }, y:{ grid:{ display:false } } } }
+    });
+
+    /* read-out */
+    const delayed = list.filter(o => delayDays(o)>0);
+    const worst = [...delayed].sort((a,b)=>delayDays(b)-delayDays(a))[0];
+    const peakMonth = MONTH_ORDER.map(m => [m, list.filter(o => (o.actualOpen||monthPart(firstFull(o)))===m).length])
+                                 .sort((a,b)=>b[1]-a[1])[0];
+    const onTrackPct = list.length ? Math.round(list.filter(o=>statusKind(o.status).cls!=="danger").length / list.length * 100) : 0;
+    const pts = [];
+    pts.push(`<b>${onTrackPct}%</b> of outlets are on or ahead of plan.`);
+    if (worst) pts.push(`Biggest slip: <b>${esc(worst.name)}</b> at ${delayDays(worst)} month(s) behind.`);
+    if (peakMonth && peakMonth[1]>0) pts.push(`Busiest opening month: <b>${monthLabel(peakMonth[0])}</b> with ${peakMonth[1]} outlet(s).`);
+    pts.push(`Total estimated turnover at risk: <b>${money(list.reduce((s,o)=>s+lostTurnover(o),0))}</b>.`);
+    $("#trend-readout").innerHTML = pts.map(p => `<div style="display:flex;gap:10px;padding:10px 2px;border-bottom:1px solid var(--border);font-size:13px">
+      <span style="color:var(--green);font-weight:800">›</span><span>${p}</span></div>`).join("");
+  }
+
+  /* ====================================================================
+     DECISIONS
+     ==================================================================== */
+  function renderDecisions(){ return;   // section replaced with placeholder
+    const list = filteredByYear();
+    const items = [];
+    const ico = (cls,p) => `<div class="ico ic ${cls}">${svgIc(p)}</div>`;
+
+    const delayed = list.filter(o => delayDays(o) > 0).sort((a,b)=>lostTurnover(b)-lostTurnover(a));
+    delayed.slice(0,5).forEach(o => items.push({
+      cls:"r", p:'<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+      h:`Recover the slip at ${esc(o.name)}`,
+      d:`${delayDays(o)} month(s) behind plan — about ${money(lostTurnover(o))} of turnover at risk. Review the critical path (handover, fit-out) and decide whether to expedite or re-baseline.`,
+      mini:`<span class="pill danger">${esc(statusKind(o.status).label)}</span><span class="tag">${esc(o.format||"")}</span>`
+    }));
+
+    const placeholders = list.filter(o => o.placeholder);
+    if (placeholders.length) items.push({
+      cls:"a", p:'<path d="M12 9v4M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/>',
+      h:`Confirm ${placeholders.length} placeholder outlet(s)`,
+      d:`These are reserved slots without a confirmed site or date yet (${placeholders.slice(0,4).map(o=>esc(o.name)).join(", ")}${placeholders.length>4?"…":""}). Lock in locations so the pipeline forecast firms up.`,
+      mini:placeholders.slice(0,5).map(o=>`<span class="tag ph-tag">${esc(o.name)}</span>`).join("")
+    });
+
+    const noFullMonth = list.filter(o => !o.placeholder && !firstFull(o));
+    if (noFullMonth.length) items.push({
+      cls:"n", p:'<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/>',
+      h:`Set first-full-month targets for ${noFullMonth.length} outlet(s)`,
+      d:`Some outlets have no first-full-month-of-sales month recorded, which the revenue ramp depends on. Capture these to complete the financial picture.`,
+      mini:noFullMonth.slice(0,5).map(o=>`<span class="tag">${esc(o.name)}</span>`).join("")
+    });
+
+    const advanced = list.filter(o => statusKind(o.status).cls === "info");
+    if (advanced.length) items.push({
+      cls:"b", p:'<path d="m5 12 5 5L20 7"/>',
+      h:`Capitalise on ${advanced.length} early opening(s)`,
+      d:`These outlets are running ahead of plan. Make sure stock, staffing and marketing are ready so the earlier opening converts into earlier sales.`,
+      mini:advanced.slice(0,5).map(o=>`<span class="pill info">${esc(o.name)}</span>`).join("")
+    });
+
+    if (!items.length) items.push({ cls:"g", p:'<path d="M20 6 9 17l-5-5"/>',
+      h:"No outstanding decisions", d:"Every outlet is on track with complete data. Nothing needs escalation in this view.", mini:"" });
+
+    $("#dec-count").textContent = items.length;
+    $("#decision-list").innerHTML = items.map(it => `<div class="insight">${ico(it.cls,it.p)}
+      <div style="min-width:0"><h4>${it.h}</h4><p>${it.d}</p>${it.mini?`<div class="mini">${it.mini}</div>`:""}</div></div>`).join("");
+  }
+
+  /* ====================================================================
+     ORCHESTRATION
+     ==================================================================== */
+  function renderAll(){
+    renderDashboard(); renderOutlets(); renderFinancials();
+  }
+
+  /* nav switching */
+  const TITLES = {
+    dashboard:["Overview","Live status of this year's new outlet openings."],
+    outlets:["Outlets","Browse, classify and sort every outlet in the plan."],
+    financials:["Financials","Revenue impact from opening timing across the plan."],
+  };
+  $$("#nav .navitem").forEach(b => b.onclick = () => {
+    $$("#nav .navitem").forEach(x => x.classList.remove("active")); b.classList.add("active");
+    const v = b.dataset.view;
+    $$(".view").forEach(s => s.classList.remove("show")); $("#v-"+v).classList.add("show");
+    $("#head-title").textContent = TITLES[v][0]; $("#head-sub").textContent = TITLES[v][1];
+    document.querySelector(".content").classList.toggle("lock", v==="outlets" || v==="financials");   // fixed layout; inner areas scroll
+    document.querySelector(".content").classList.remove("lock-dash");                                 // overview scrolls; charts have fixed heights
+    $("#sidebar").classList.remove("open"); $("#backdrop").classList.remove("open");
+    setTimeout(() => { Object.values(charts).forEach(c => c.resize()); }, 60);   // charts settle after view shows
+  });
+
+  /* outlet filters (custom dropdowns + view toggle) */
+  wireCsel("cs-status", renderOutlets);
+  wireCsel("cs-format", renderOutlets);
+  wireCsel("cs-sort", renderOutlets);
+  wireCsel("tl-sort", renderOutlets);
+  (() => { const rev = $("#tl-rev"); if (rev) rev.onclick = e => {   // reverse is a modifier, not a sort key — keep the menu open
+    e.stopPropagation(); TL_REV = !TL_REV; rev.classList.toggle("on", TL_REV); renderOutlets();
+  }; })();
+  wireCsel("fin-sort", renderFinancials);
+  $("#f-search").addEventListener("input", renderOutlets);
+  $$(".viewtoggle .vt").forEach(b => b.onclick = () => { VIEWMODE = b.dataset.viewMode; $$(".viewtoggle .vt").forEach(x => x.classList.toggle("on", x===b)); renderOutlets(); });
+  $$("#modewise .mw-tab").forEach(b => b.onclick = () => { MODEWISE = b.dataset.mode; $$("#modewise .mw-tab").forEach(x => x.classList.toggle("on", x===b)); renderOutlets(); });
+  $$("#mwside .mws").forEach(b => b.onclick = () => { MW_SIDE = b.dataset.side; $$("#mwside .mws").forEach(x => x.classList.toggle("on", x===b)); renderOutlets(); });
+
+  /* mobile drawer (sign out lives in the top-right profile menu) */
+  $("#menutoggle").onclick = () => { $("#sidebar").classList.toggle("open"); $("#backdrop").classList.toggle("open"); };
+  $("#backdrop").onclick   = () => { $("#sidebar").classList.remove("open"); $("#backdrop").classList.remove("open"); };
+
+  /* avatar (guardApp paints name/role; we also seed the avatar from cache early) */
+  try {
+    const av = localStorage.getItem("kt_avatar") || "av1";
+    if (window.rfAvatar) $("#me-av").innerHTML = window.rfAvatar(av);
+  } catch(_){}
+
+  /* ---- live data ---- */
+  function startData(){
+    listenAssumptions(a => { ASSUME = a; if (OUTLETS.length) renderAll(); else { renderFinancials(); } });
+    listenOutlets(list => {
+      OUTLETS = list;
+      refreshYears(); renderFormatFilter();
+      if (!ASSUME) return;        // wait for assumptions so money figures are correct on first paint
+      renderAll();
+    });
+  }
+
+  /* ============================================================
+     SHARE LINKS — creating them (staff) and consuming them (viewer)
+     ============================================================ */
+
+  /* ---- viewer side: lock the UI down to the shared tabs ---- */
+  function applyViewOnly(tabs){
+    document.body.classList.add("viewonly");
+    SHARE_TABS = tabs;
+    SHOW_FIN   = tabs.includes("financials");
+
+    /* only the shared tabs stay in the sidebar */
+    $$("#nav .navitem").forEach(b => { if (!tabs.includes(b.dataset.view)) b.remove(); });
+    const first = $$("#nav .navitem")[0];
+    if (first){ first.click(); }
+
+    /* no Financials tab → no money anywhere: drop the revenue-based sorts too */
+    if (!SHOW_FIN){
+      $$("#cs-sort .csel-list button").forEach(b => {
+        if (["loss","gain","impact"].includes(b.dataset.value)) b.remove();
+      });
+      if (["loss","gain","impact"].includes(cselVal("cs-sort"))){
+        const first = $("#cs-sort .csel-list button");
+        if (first) cselPick($("#cs-sort"), first);
+      }
+    }
+
+    /* Tools (and the share builder) are staff-only; the profile pill becomes a badge */
+    const tw = document.querySelector(".tools-wrap"); if (tw) tw.remove();
+    $("#share-ov")?.remove();
+    const pill = $("#userpill");
+    if (pill) pill.outerHTML = `<span class="ro-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>View only</span>`;
+
+    /* belt and braces: neutralise the write paths even if a control is reached */
+    openOutletForm = () => {};
+    enterSelect    = () => {};
+  }
+
+  function roGate(title, msg, spinner){
+    let g = $("#ro-gate");
+    if (!g){ g = document.createElement("div"); g.className = "ro-gate"; g.id = "ro-gate"; document.body.appendChild(g); }
+    g.innerHTML = `<div class="box">${spinner?'<div class="spin"></div>':""}<h2>${esc(title)}</h2><p>${esc(msg)}</p></div>`;
+    return g;
+  }
+
+  async function bootShareMode(){
+    roGate("Opening shared view", "Checking this link\u2026", true);
+    try {
+      /* Sign in on an ISOLATED Firebase app so a staff session already open in
+         this browser is left completely untouched (no surprise sign-out). */
+      const sv = shareSession();
+      useDb(sv.db);                                        // route all reads through the share instance
+      await signInAnonymously(sv.auth);                    // read-only identity for the Firestore rules
+
+      /* Watch the share doc live, so pausing or terminating the link shuts this
+         page down at once instead of waiting for the visitor to refresh. */
+      let started = false;
+      listenShare(SHARE_TOKEN, rec => {
+        const dead = !rec || rec.active === false;
+        if (dead){
+          if (started) shutDownShare(!rec);                 // was open → close it now
+          else roGate(!rec ? "This link is no longer active" : "This link is paused",
+                      !rec ? "The shared view has been turned off. Please ask the sender for a new link."
+                           : "The sender has paused this link. Please check back later or ask them to reactivate it.", false);
+          return;
+        }
+        if (started) return;                               // already running; nothing to do
+        const tabs = (Array.isArray(rec.tabs) ? rec.tabs : []).filter(t => ALL_TABS.includes(t));
+        if (!tabs.length){
+          roGate("Nothing shared", "This link doesn't include any tabs. Please ask the sender for a new link.", false);
+          return;
+        }
+        started = true;
+        applyViewOnly(tabs);
+        startData();
+        $("#ro-gate")?.remove();
+      });
+    } catch (e){
+      console.warn("share mode failed", e);
+      roGate("Couldn't open this link", "The shared view could not be loaded. Check your connection, or ask the sender for a new link.", false);
+    }
+  }
+
+  /* pull the shared page down immediately when access is withdrawn */
+  function shutDownShare(terminated){
+    try { document.querySelectorAll(".modal-ov.open").forEach(m => m.classList.remove("open")); } catch(_){}
+    roGate(terminated ? "This link has been turned off" : "This link has been paused",
+           terminated ? "The sender has terminated this shared view. Please ask them for a new link."
+                      : "The sender has paused this shared view. Please check back later.", false);
+    document.querySelector(".shell")?.setAttribute("aria-hidden","true");
+  }
+
+  /* ---- staff side: build and manage links ---- */
+  function shareBaseUrl(){ return location.origin + location.pathname; }
+  function shareUrlFor(token){ return `${shareBaseUrl()}?share=${token}`; }
+  function shareTabLabels(tabs){ return (tabs||[]).map(t => (TITLES[t]||[t])[0]).join(", ") || "\u2014"; }
+  function shareWhen(ts){
+    if (!ts?.toDate) return "";
+    return ts.toDate().toLocaleString("en-GB", { day:"numeric", month:"short", year:"numeric",
+                                                hour:"2-digit", minute:"2-digit", hour12:true });
+  }
+
+  function wireShareTool(){
+    const ov = $("#share-ov"); if (!ov) return;
+    const finHint = $("#sh-finhint");
+    const syncFinHint = () => {
+      const fin = $("#sh-tabs .sh-tab[data-tab='financials']").classList.contains("on");
+      finHint.classList.toggle("on", !fin);
+    };
+    const openOv = () => {
+      $("#sh-out").style.display = "none"; $("#sh-err").style.display = "none";
+      $("#sh-note").value = ""; syncFinHint(); ov.classList.add("open");
+    };
+    const closeOv = () => ov.classList.remove("open");
+    $("#t-share").onclick = () => { toolsMenu.classList.remove("open"); openOv(); };
+    $("#sh-x").onclick = closeOv;
+    ov.addEventListener("click", e => { if (e.target === ov) closeOv(); });
+    $$("#sh-tabs .sh-tab").forEach(t => t.onclick = () => { t.classList.toggle("on"); syncFinHint(); });
+
+    $("#sh-make").onclick = async () => {
+      const tabs = $$("#sh-tabs .sh-tab.on").map(t => t.dataset.tab);
+      const err  = $("#sh-err");
+      if (!tabs.length){ err.textContent = "Pick at least one tab to share."; err.style.display = "block"; return; }
+      err.style.display = "none";
+      const btn = $("#sh-make"); btn.disabled = true; btn.textContent = "Creating\u2026";
+      try {
+        const token = newShareToken();
+        const who   = (localStorage.getItem("kt_name") || "").trim();
+        await createShare(token, tabs, shareTabLabels(tabs), who, $("#sh-note").value.trim());
+        $("#sh-url").value = shareUrlFor(token); $("#sh-out").style.display = "";
+        $("#sh-url").focus(); $("#sh-url").select();
+      } catch(e){ console.warn(e); err.textContent = "Could not create the link. Please try again."; err.style.display = "block"; }
+      btn.disabled = false; btn.textContent = "Create link";
+    };
+
+    const copyToClipboard = async (text, btn, done="Copied") => {
+      try { await navigator.clipboard.writeText(text); }
+      catch(_){ const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t);
+                t.select(); document.execCommand("copy"); t.remove(); }
+      const old = btn.textContent; btn.textContent = done; setTimeout(() => btn.textContent = old, 1400);
+    };
+    $("#sh-copy").onclick = () => copyToClipboard($("#sh-url").value, $("#sh-copy"));
+
+    /* ---- manage links: its own window ---- */
+    const mgOv = $("#mg-ov");
+    let unsubShares = null;
+    const closeMg = () => { mgOv.classList.remove("open"); if (unsubShares){ unsubShares(); unsubShares = null; } };
+    $("#mg-x").onclick = closeMg; $("#mg-close").onclick = closeMg;
+    mgOv.addEventListener("click", e => { if (e.target === mgOv) closeMg(); });
+
+    $("#sh-manage").onclick = () => {
+      closeOv(); mgOv.classList.add("open");
+      $("#mg-body").innerHTML = `<p class="mg-empty">Loading\u2026</p>`;
+      if (unsubShares) unsubShares();
+      unsubShares = listenShares(list => {
+        $("#mg-body").innerHTML = list.length ? list.map(s => {
+          const live = s.active !== false;
+          return `<div class="mg-row ${live?"":"off"}">
+            <div class="mg-top">
+              <span class="mg-tabs">${esc(shareTabLabels(s.tabs))}</span>
+              <span class="mg-state ${live?"on":"off"}">${live?"Active":"Paused"}</span>
+              <span class="mg-when">${esc(shareWhen(s.createdAt))}</span>
+            </div>
+            <p class="mg-note ${s.note?"":"none"}">${esc(s.note || "No note added.")}</p>
+            ${s.createdBy?`<p class="mg-by">Created by ${esc(s.createdBy)}</p>`:""}
+            <div class="mg-url"><input type="text" readonly value="${esc(shareUrlFor(s.id))}">
+              <button class="btn btn--ghost" data-copy="${esc(s.id)}" style="height:34px;padding:0 13px;font-size:12px">Copy</button></div>
+            <div class="mg-acts">
+              <button class="btn btn--ghost" data-toggle="${esc(s.id)}" data-live="${live?"1":"0"}">${live?"Pause link":"Reactivate link"}</button>
+              <button class="btn btn--danger" data-kill="${esc(s.id)}">Terminate</button>
+            </div>
+          </div>`;
+        }).join("") : `<p class="mg-empty">You haven't created any links yet.</p>`;
+
+        $$("#mg-body [data-copy]").forEach(b => b.onclick = () =>
+          copyToClipboard(shareUrlFor(b.dataset.copy), b));
+
+        $$("#mg-body [data-toggle]").forEach(b => b.onclick = async () => {
+          const makeLive = b.dataset.live !== "1";
+          b.disabled = true; b.textContent = "\u2026";
+          try { await setShareActive(b.dataset.toggle, makeLive);
+                toast(makeLive ? "Link reactivated." : "Link paused — viewers lose access straight away."); }
+          catch(_){ b.disabled = false; toast("Could not update that link."); }
+        });
+
+        $$("#mg-body [data-kill]").forEach(b => b.onclick = async () => {
+          const ok = await confirmModal({
+            title:"Terminate this link?",
+            message:"The link stops working immediately and permanently. Anyone viewing it right now will be shut out. This cannot be undone.",
+            okText:"Terminate", danger:true });
+          if (!ok) return;
+          try { await revokeShare(b.dataset.kill); toast("Link terminated."); }
+          catch(_){ toast("Could not terminate that link.", "warn"); }
+        });
+      });
+    };
+  }
+
+  /* ---- go ---- */
+  if (VIEW_ONLY){ bootShareMode(); }
+  else { wireShareTool(); startData(); }
+</script>
+</body>
+</html>

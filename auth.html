@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>New Outlet Tracker</title>
+<link rel="icon" href="assets/keells-mark.svg">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Roboto:wght@800;900&display=swap" rel="stylesheet">
+<style>
+  :root{ --g1:#06392c; --g2:#09523f; --lite:#62bb46;
+    --ink:#eaf4ee; --muted:#a8c4b6; --line:rgba(255,255,255,.16); --field:rgba(255,255,255,.10); }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;background:#0c0d0d;}
+  body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);overflow:hidden;animation:pageIn .55s ease both;}
+  @keyframes pageIn{from{opacity:0}to{opacity:1}}
+  .bg{position:fixed;inset:0;background:url('assets/landing-supermarket.jpg') center/cover no-repeat;}
+  .darken{position:fixed;inset:0;background:
+    linear-gradient(180deg,rgba(4,32,23,.70) 0%,rgba(3,19,13,.90) 100%),
+    radial-gradient(125% 85% at 50% 32%,transparent 38%,rgba(2,15,10,.58) 100%);}
+  .dots{position:fixed;inset:0;pointer-events:none;opacity:.05;background-image:radial-gradient(rgba(255,255,255,.9) 1px,transparent 1.4px);background-size:26px 26px;}
+  .content{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:0 5vw;}
+  .eyebrow{font-family:'Roboto',sans-serif;font-size:clamp(15px,1.5vw,22px);letter-spacing:.5em;font-weight:800;color:#fff;text-transform:uppercase;margin-bottom:10px;}
+  .brandline{display:flex;align-items:center;justify-content:center;gap:clamp(16px,2vw,32px);margin-bottom:clamp(16px,2.4vw,34px);}
+  .brandline img{height:clamp(58px,7.2vw,108px);display:block;}
+  .brandline span{font-family:'Roboto',sans-serif;font-size:clamp(24px,2.9vw,46px);font-weight:800;letter-spacing:.18em;line-height:1;color:#fff;text-transform:uppercase;border:2.5px solid rgba(255,255,255,.62);border-radius:16px;padding:.4em .78em;transform:translateY(.18em);background:rgba(255,255,255,.08);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);}
+  .sys-title{font-family:'Roboto',sans-serif;font-size:clamp(40px,6.4vw,86px);font-weight:900;line-height:.95;letter-spacing:.012em;text-transform:uppercase;color:#fff;margin:0 0 18px;text-shadow:0 10px 40px rgba(0,0,0,.42);}
+  .lead{max-width:min(940px,90vw);margin:0 0 30px;font-size:clamp(12.5px,1.3vw,14.5px);line-height:1.6;font-weight:500;color:#d6e6db;text-shadow:0 2px 16px rgba(0,0,0,.32);}
+  .footer-org{position:fixed;left:0;right:0;bottom:20px;text-align:center;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:rgba(234,244,238,.52);pointer-events:none;z-index:2;}
+  .btn.btn-ghost{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.8);}
+  .btn.btn-ghost:hover{background:rgba(255,255,255,.12);border-color:#fff;}
+  .title{font-family:'Roboto',sans-serif;font-size:clamp(40px,8.6vw,118px);font-weight:900;line-height:.9;letter-spacing:.004em;text-transform:uppercase;margin:0 0 36px;color:#fff;text-shadow:0 10px 44px rgba(0,0,0,.4);}
+  .cta{display:flex;flex-direction:column;align-items:center;gap:18px;} .cta .btn{min-width:248px;}
+  .signup-line{margin-top:0;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;color:#bcd4c6;font-size:14px;font-weight:500;}
+  .btn-pill{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 22px;border-radius:999px;font:inherit;font-size:13px;font-weight:800;color:#eaf4ee;background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.55);transition:all .16s;}
+  .btn-pill:hover{background:rgba(255,255,255,.16);border-color:#fff;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;height:54px;padding:0 34px;border-radius:999px;font:inherit;font-size:15.5px;font-weight:800;border:1px solid transparent;transition:all .18s;}
+  .btn.block{width:100%;}
+  .btn-solid{background:#eafaf0;color:var(--g1);box-shadow:0 16px 34px rgba(0,0,0,.3);}
+  .btn-solid:hover{background:#47c424;color:#fff;box-shadow:0 16px 34px rgba(0,0,0,.3);} .btn-solid:disabled{opacity:.75;box-shadow:0 16px 34px rgba(0,0,0,.3);cursor:default;}
+  .spin{width:16px;height:16px;border:2.4px solid rgba(6,57,44,.25);border-top-color:var(--g1);border-radius:50%;display:inline-block;vertical-align:-2px;margin-right:8px;animation:rot .7s linear infinite;}
+  @keyframes rot{to{transform:rotate(360deg)}}
+  .field{margin:0;} .field+.field{margin-top:14px;}
+  .field label{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--muted);margin-bottom:6px;text-transform:uppercase;}
+  .field input{width:100%;height:46px;border-radius:999px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:inherit;font-size:14px;padding:0 18px;outline:none;transition:all .15s;}
+  .field input::placeholder{color:#86a496;}
+  .field input:focus{border-color:rgba(255,255,255,.8);background:rgba(255,255,255,.14);box-shadow:0 0 0 3px rgba(255,255,255,.18);}
+  .field input:disabled{opacity:.6;}
+  .alt{font-size:12.5px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:14px;}
+  .linkbtn{color:#bfe9c8;cursor:pointer;font-weight:700;background:none;border:none;font:inherit;font-size:12.5px;padding:0;}
+  .linkbtn:hover{text-decoration:underline;}
+  .msg{display:none;margin:0 0 12px;padding:11px 14px;border-radius:12px;font-size:12.5px;font-weight:600;line-height:1.45;}
+  .msg.err{display:block;background:rgba(192,57,43,.18);border:1px solid rgba(255,120,100,.45);color:#ffd2c9;}
+  .msg.okay{display:block;background:rgba(98,187,70,.16);border:1px solid rgba(140,220,120,.45);color:#cdf3c2;}
+  .msg.info{display:block;background:rgba(59,130,196,.16);border:1px solid rgba(120,180,235,.4);color:#cfe6fb;}
+  .admin-fab{position:fixed;top:22px;right:26px;z-index:60;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.22);color:#eaf4ee;font:inherit;font-size:12.5px;font-weight:700;backdrop-filter:blur(8px);transition:all .16s;}
+  .admin-fab:hover{background:rgba(0,0,0,.34);border-color:rgba(255,255,255,.6);}
+  .ov{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(2,18,12,.34);opacity:0;pointer-events:none;backdrop-filter:blur(0);transition:opacity .28s,backdrop-filter .28s;}
+  .ov.open{opacity:1;pointer-events:auto;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
+  .card{width:min(460px,92vw);max-height:92vh;overflow:auto;background:linear-gradient(160deg,rgba(58,66,62,.36),rgba(40,46,43,.46));backdrop-filter:blur(26px) saturate(.92);-webkit-backdrop-filter:blur(26px) saturate(.92);border:1px solid rgba(255,255,255,.2);border-radius:24px;padding:34px 34px 30px;box-shadow:0 30px 80px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14);transform:translateY(16px) scale(.98);opacity:0;transition:transform .32s cubic-bezier(.2,.7,.2,1),opacity .26s;scrollbar-width:none;}
+  .card::-webkit-scrollbar{display:none;} .ov.open .card{transform:none;opacity:1;}
+  .card.wide{width:min(560px,92vw);}
+  .card h2{margin:0 0 4px;font-size:24px;} .card .sub{margin:0 0 18px;font-size:13px;color:var(--muted);line-height:1.5;}
+  .su-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;} .su-grid .full{grid-column:1/-1;} .su-grid .field+.field{margin-top:0;}
+  .avs-wrap{display:flex;align-items:center;gap:9px;}
+  .avs{display:flex;flex-wrap:nowrap;gap:11px;overflow-x:auto;scroll-behavior:smooth;flex:1;padding:4px 1px;scrollbar-width:none;}
+  .avs::-webkit-scrollbar{display:none;}
+  .avs-nav{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font-size:19px;line-height:1;font-weight:700;display:flex;align-items:center;justify-content:center;}
+  .av{width:52px;height:52px;flex:0 0 auto;border-radius:50%;overflow:hidden;padding:0;border:2.5px solid transparent;background:rgba(255,255,255,.1);transition:all .14s;}
+  .av:hover{transform:translateY(-2px);} .av.sel{border-color:#8fd6a4;box-shadow:0 0 0 3px rgba(98,187,70,.22);}
+  .step-dots{display:flex;gap:7px;margin-bottom:16px;} .step-dots i{width:24px;height:4px;border-radius:3px;background:rgba(255,255,255,.2);}
+  .step-dots i.on{background:var(--lite);}
+  /* welcome animation */
+  .welc{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:rgba(3,22,15,.55);backdrop-filter:blur(0);opacity:0;pointer-events:none;transition:opacity .4s,backdrop-filter .4s;}
+  .welc.open{opacity:1;pointer-events:auto;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
+  .welc .hi{font-size:clamp(26px,3.4vw,42px);font-weight:800;background:linear-gradient(180deg,#fff 38%,#bfe6c8 95%);-webkit-background-clip:text;background-clip:text;color:transparent;text-align:center;transform:translateY(10px);opacity:0;transition:all .5s .1s;}
+  .welc.open .hi{transform:none;opacity:1;}
+  .welc .ring{width:64px;height:64px;border-radius:50%;border:4px solid rgba(255,255,255,.18);border-top-color:#bfe9c8;animation:rot 1s linear infinite;}
+  .content>*{animation:rise .7s cubic-bezier(.22,.9,.3,1) both;}
+  .content>.eyebrow{animation-delay:.12s} .content>.brandline{animation-delay:.2s} .content>.sys-title{animation-delay:.3s}
+  .content>.lead{animation-delay:.4s} .content>.cta{animation-delay:.5s}
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  @media(prefers-reduced-motion:reduce){.content>*{animation:none!important}}
+</style>
+</head>
+<body>
+  <div class="bg"></div><div class="darken"></div><div class="dots"></div>
+
+  <div class="content">
+    <div class="brandline"><img src="assets/keells-logo-tight.png" alt="Keells"><span>Projects</span></div>
+    <h1 class="sys-title">New Outlets Tracker</h1>
+    <p class="lead">A central dashboard for the Projects Department to plan and track every new Keells outlet opening across the financial year. It brings together a visual status overview, an outlet directory you can classify by year and sort by status, planned-versus-actual opening months and the delays that move them, expected financial projections with the revenue lost to slippage, trend charts, and a prioritised list of decisions that need attention, replacing the old spreadsheet with one shared, live picture.</p>
+    <div class="cta">
+      <button class="btn btn-solid" id="go-signin">Sign In</button>
+      <div class="signup-line">New to Keells Projects? Let&rsquo;s get you started. <button class="btn-pill" id="go-signup">Sign Up</button></div>
+    </div>
+  </div>
+  <div class="footer-org">Jaykay Marketing Services (Pvt) Limited</div>
+
+  <button class="admin-fab" id="admin-fab">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+    Admin Login
+  </button>
+
+  <!-- SIGN IN -->
+  <div class="ov" id="si-ov"><div class="card">
+    <h2 id="si-title">Welcome back</h2>
+    <p class="sub" id="si-sub">Sign in with your approved Keells account to continue.</p>
+    <div class="msg" id="si-msg"></div>
+    <form id="si-form" novalidate>
+      <div class="field"><label for="si-email">Email</label><input id="si-email" type="email" placeholder="you@keells.com" autocomplete="email"></div>
+      <div class="field" id="si-pass-wrap"><label for="si-pass">Password</label><input id="si-pass" type="password" placeholder="Your password" autocomplete="current-password"></div>
+      <button class="btn btn-solid block" id="si-btn" type="submit" style="margin-top:34px">Sign In</button>
+    </form>
+    <div class="alt"><button class="linkbtn" id="si-forgot">Forgot password?</button>
+      <span>No account? <button class="linkbtn" id="si-register">Create one</button></span></div>
+  </div></div>
+
+  <!-- SIGN UP (2 steps: verify email, then details) -->
+  <div class="ov" id="su-ov"><div class="card wide">
+    <div class="step-dots"><i id="dot1" class="on"></i><i id="dot2"></i></div>
+    <!-- step 1 -->
+    <div id="su-step1">
+      <h2>Verify your email</h2>
+      <p class="sub">Accounts are invite-only. Enter the email your administrator approved — we'll check it before you continue.</p>
+      <div class="msg" id="su1-msg"></div>
+      <form id="su1-form" novalidate>
+        <div class="field"><label for="su-email">Approved email</label><input id="su-email" type="email" placeholder="you@keells.com" autocomplete="email"></div>
+        <button class="btn btn-solid block" id="su1-btn" type="submit" style="margin-top:34px">Check &amp; Continue</button>
+      </form>
+      <div class="alt" style="justify-content:center;margin-top:14px"><span>Already registered? <button class="linkbtn" id="su-toSignin">Sign in instead</button></span></div>
+    </div>
+    <!-- step 2 -->
+    <div id="su-step2" style="display:none">
+      <h2>Create your account</h2>
+      <p class="sub" id="su2-sub">Set up your profile to finish creating your account.</p>
+      <div class="msg" id="su2-msg"></div>
+      <form id="su2-form" novalidate>
+        <div class="su-grid">
+          <div class="field"><label for="su-first">First Name</label><input id="su-first" type="text" placeholder="e.g. Chathura"></div>
+          <div class="field"><label for="su-last">Last Name</label><input id="su-last" type="text" placeholder="e.g. Gunawardhana"></div>
+          <div class="field"><label for="su-display">Display Name</label><input id="su-display" type="text" placeholder="Shown in the app"></div>
+          <div class="field"><label for="su-role">Your Role</label><input id="su-role" type="text" placeholder="e.g. Projects Analyst"></div>
+          <div class="field full"><label>Choose your avatar</label>
+            <div class="avs-wrap"><button type="button" class="avs-nav" id="su-av-prev">&#8249;</button>
+              <div class="avs" id="su-avs"></div><button type="button" class="avs-nav" id="su-av-next">&#8250;</button></div></div>
+          <div class="field"><label for="su-pass">Create Password</label><input id="su-pass" type="password" placeholder="At least 6 characters" autocomplete="new-password"></div>
+          <div class="field"><label for="su-pass2">Confirm Password</label><input id="su-pass2" type="password" placeholder="Repeat the password" autocomplete="new-password"></div>
+        </div>
+        <button class="btn btn-solid block" id="su2-btn" type="submit" style="margin-top:34px">Create account</button>
+      </form>
+      <div class="alt" style="justify-content:center;margin-top:12px"><button class="linkbtn" id="su-back">&larr; Use a different email</button></div>
+    </div>
+  </div></div>
+
+  <!-- ADMIN -->
+  <div class="ov" id="admin-ov"><div class="card">
+    <h2>Admin Login</h2><p class="sub">Restricted area. Administrator credentials required.</p>
+    <div class="msg" id="ad-msg"></div>
+    <form id="ad-form" novalidate>
+      <div class="field"><label for="ad-user">Username</label><input id="ad-user" type="text" placeholder="admin username" autocomplete="off"></div>
+      <div class="field" style="margin-top:13px"><label for="ad-pass">Password</label><input id="ad-pass" type="password" placeholder="admin password" autocomplete="off"></div>
+      <button class="btn btn-solid block" id="ad-btn" type="submit" style="margin-top:34px">Enter Dashboard</button>
+    </form>
+    <div class="alt" style="justify-content:center;margin-top:10px"><button class="linkbtn" id="ad-cancel">Cancel</button></div>
+  </div></div>
+
+  <!-- WELCOME ANIMATION -->
+  <div class="welc" id="welc">
+    <div class="hi" id="welc-hi">Welcome</div>
+    <div class="ring"></div>
+  </div>
+
+  <script src="js/avatars.js"></script>
+  <script type="module">
+    import { auth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+             sendPasswordResetEmail, signOut } from './js/firebase.js';
+    import { getUserProfile, saveUserProfileWithMeta, recordLogin, verifyAdmin,
+             isEmailAllowed, markEmailUsed, blockState } from './js/db.js';
+    import { cacheProfile, clearProfileCache } from './js/auth.js';
+
+    const $ = id => document.getElementById(id);
+    let busy = false, approvedEmail = '';
+    function show(id,k,t){ const m=$(id); m.className=`msg ${k}`; m.textContent=t; }
+    function clr(id){ const m=$(id); m.className='msg'; m.textContent=''; }
+    const ERR={'auth/invalid-credential':'Incorrect email or password.','auth/wrong-password':'Incorrect email or password.',
+      'auth/user-not-found':'No account found for this email.','auth/invalid-email':'That email doesn\u2019t look right.',
+      'auth/email-already-in-use':'An account already exists for this email. Try signing in.','auth/weak-password':'Use at least 6 characters.',
+      'auth/too-many-requests':'Too many attempts. Please wait and try again.','auth/network-request-failed':'Network problem \u2014 check your connection.'};
+    const errText=e=>ERR[e?.code]||'Something went wrong. Please try again.';
+
+    const siOv=$('si-ov'), suOv=$('su-ov'), adOv=$('admin-ov');
+    function openSignin(){ clr('si-msg'); suOv.classList.remove('open'); siOv.classList.add('open'); setTimeout(()=>$('si-email').focus(),140); }
+    function openSignup(){ resetSignup(); siOv.classList.remove('open'); suOv.classList.add('open'); setTimeout(()=>$('su-email').focus(),140); }
+    function resetSignup(){ clr('su1-msg'); clr('su2-msg'); $('su-step1').style.display=''; $('su-step2').style.display='none';
+      $('dot1').classList.add('on'); $('dot2').classList.remove('on'); $('su1-form').reset(); $('su2-form').reset(); approvedEmail=''; }
+    $('go-signin').onclick=openSignin; $('go-signup').onclick=openSignup;
+    $('si-register').onclick=()=>{ siOv.classList.remove('open'); openSignup(); };
+    $('su-toSignin').onclick=()=>{ suOv.classList.remove('open'); openSignin(); };
+    $('su-back').onclick=resetSignup;
+    [siOv,suOv,adOv].forEach(ov=>ov.addEventListener('click',e=>{ if(e.target===ov) ov.classList.remove('open'); }));
+
+    /* avatars */
+    let chosenAv=(window.RF_AVATAR_ORDER&&window.RF_AVATAR_ORDER[0])||'av1';
+    const avs=$('su-avs');
+    (window.RF_AVATAR_ORDER||[]).forEach(id=>{ const b=document.createElement('button');
+      b.type='button'; b.className='av'+(id===chosenAv?' sel':''); b.dataset.av=id; b.innerHTML=window.rfAvatar(id);
+      b.onclick=()=>{ avs.querySelectorAll('.av').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); chosenAv=id; };
+      avs.appendChild(b); });
+    $('su-av-prev').onclick=()=>avs.scrollBy({left:-220,behavior:'smooth'});
+    $('su-av-next').onclick=()=>avs.scrollBy({left:220,behavior:'smooth'});
+
+    /* forgot password */
+    let resetMode=false;
+    $('si-forgot').onclick=()=>{ resetMode=!resetMode; clr('si-msg');
+      $('si-pass-wrap').style.display=resetMode?'none':''; $('si-title').textContent=resetMode?'Reset password':'Welcome back';
+      $('si-sub').textContent=resetMode?'Enter your email and we\u2019ll send a reset link.':'Sign in with your approved Keells account to continue.';
+      $('si-btn').textContent=resetMode?'Send Reset Link':'Sign In'; $('si-forgot').textContent=resetMode?'\u2190 Back to sign in':'Forgot password?'; };
+
+    /* ---- SIGN UP step 1: allowlist check ---- */
+    $('su1-form').onsubmit=async e=>{
+      e.preventDefault(); clr('su1-msg');
+      const email=$('su-email').value.trim().toLowerCase();
+      if(!email) return show('su1-msg','err','Please enter your email.');
+      const btn=$('su1-btn'); btn.disabled=true; btn.innerHTML='<span class="spin"></span>Checking\u2026';
+      try{
+        const rec=await isEmailAllowed(email);
+        if(!rec){ btn.disabled=false; btn.textContent='Check & Continue';
+          return show('su1-msg','err','This email hasn\u2019t been approved yet. Ask an administrator to add it from the Admin dashboard.'); }
+        if(rec.used){ btn.disabled=false; btn.textContent='Check & Continue';
+          return show('su1-msg','info','An account already exists for this email. Please sign in instead.'); }
+        approvedEmail=email;
+        $('su-step1').style.display='none'; $('su-step2').style.display='';
+        $('dot2').classList.add('on'); $('su2-sub').textContent=`Approved: ${email}. Set up your profile to finish.`;
+      }catch(err){ show('su1-msg','err','Could not verify right now \u2014 check your connection.'); }
+      btn.disabled=false; btn.textContent='Check & Continue';
+    };
+
+    /* ---- SIGN UP step 2: create + send verification ---- */
+    $('su2-form').onsubmit=async e=>{
+      e.preventDefault(); clr('su2-msg');
+      const first=$('su-first').value.trim(), last=$('su-last').value.trim();
+      const display=$('su-display').value.trim()||first, role=$('su-role').value.trim();
+      const p1=$('su-pass').value, p2=$('su-pass2').value;
+      if(!first||!last) return show('su2-msg','err','Please enter your first and last name.');
+      if(p1.length<6) return show('su2-msg','err','Password must be at least 6 characters.');
+      if(p1!==p2) return show('su2-msg','err','The passwords don\u2019t match.');
+      const btn=$('su2-btn'); btn.disabled=true; btn.innerHTML='<span class="spin"></span>Creating\u2026'; busy=true;
+      try{
+        const cred=await createUserWithEmailAndPassword(auth, approvedEmail, p1);
+        await saveUserProfileWithMeta(cred.user.uid,{ email:approvedEmail, firstName:first, lastName:last,
+          displayName:display, role, avatar:chosenAv, blocked:false, kicked:false, blockUntil:null });
+        await markEmailUsed(approvedEmail);
+        await signOut(auth); busy=false; btn.disabled=false; btn.textContent='Create account';
+        suOv.classList.remove('open'); openSignin(); $('si-email').value=approvedEmail;
+        show('si-msg','okay',`Account created for ${display}! You can sign in now.`);
+      }catch(err){ busy=false; btn.disabled=false; btn.textContent='Create account';
+        if(err&&err.code==='auth/email-already-in-use')
+          return show('su2-msg','err','An old account for this email still exists in Firebase Authentication. Ask your administrator to delete it there (Authentication \u2192 Users), then register again.');
+        show('su2-msg','err',errText(err)); }
+    };
+
+    /* ---- SIGN IN ---- */
+    $('si-form').onsubmit=async e=>{
+      e.preventDefault(); clr('si-msg');
+      const email=$('si-email').value.trim(), pass=$('si-pass').value, btn=$('si-btn');
+      if(!email) return show('si-msg','err','Please enter your email.');
+      if(resetMode){ btn.disabled=true; btn.innerHTML='<span class="spin"></span>Sending\u2026';
+        try{ await sendPasswordResetEmail(auth,email); show('si-msg','okay','Reset link sent \u2014 check your inbox and spam.'); }
+        catch(err){ show('si-msg','err',errText(err)); } btn.disabled=false; btn.textContent='Send Reset Link'; return; }
+      if(!pass) return show('si-msg','err','Please enter your password.');
+      btn.disabled=true; btn.innerHTML='<span class="spin"></span>Signing in\u2026'; busy=true;
+      try{
+        const cred=await signInWithEmailAndPassword(auth,email,pass);
+        const profile=await getUserProfile(cred.user.uid);
+        if(!profile){ await signOut(auth); busy=false; btn.disabled=false; btn.textContent='Sign In';
+          return show('si-msg','err','This account is no longer active. Contact an administrator.'); }
+        const bs=blockState(profile);
+        if(bs.blocked){ await signOut(auth); busy=false; btn.disabled=false; btn.textContent='Sign In';
+          const t=bs.until?` until ${new Date(bs.until).toLocaleString()}`:''; return show('si-msg','err',`Your account is blocked${t}.`); }
+        cacheProfile(profile);
+        await recordLogin(cred.user.uid,profile.displayName,profile.role,profile.avatar,profile.firstName,profile.lastName);
+        btn.disabled=false; btn.textContent='Sign In';
+        playWelcome(profile);
+      }catch(err){ busy=false; btn.disabled=false; btn.textContent='Sign In'; show('si-msg','err',errText(err)); }
+    };
+
+    /* ---- ADMIN ---- */
+    $('admin-fab').onclick=()=>{ clr('ad-msg'); adOv.classList.add('open'); setTimeout(()=>$('ad-user').focus(),120); };
+    $('ad-cancel').onclick=()=>adOv.classList.remove('open');
+    $('ad-form').onsubmit=async e=>{
+      e.preventDefault(); clr('ad-msg');
+      const u=$('ad-user').value.trim(), p=$('ad-pass').value;
+      if(!u||!p) return show('ad-msg','err','Enter the admin username and password.');
+      const btn=$('ad-btn'); btn.disabled=true; btn.innerHTML='<span class="spin"></span>Verifying\u2026';
+      try{ if(await verifyAdmin(u,p)){ sessionStorage.setItem('kt_admin','1'); location.href='admin.html'; return; }
+        show('ad-msg','err','Invalid administrator credentials.'); }
+      catch(err){ show('ad-msg','err','Could not verify \u2014 check your connection.'); }
+      btn.disabled=false; btn.textContent='Enter Dashboard';
+    };
+
+    /* ---- welcome animation then enter app ---- */
+    function playWelcome(profile){
+      const name=(profile&&(profile.displayName||profile.firstName))||'';
+      $('welc-hi').textContent = name ? `Welcome, ${name}` : 'Welcome';
+      siOv.classList.remove('open'); $('welc').classList.add('open');
+      setTimeout(()=>location.href='app.html', 1600);
+    }
+
+    onAuthStateChanged(auth, async user=>{
+      if(user && !busy){
+        try{ const profile=await getUserProfile(user.uid);
+          if(!profile){ return; }
+          const bs=blockState(profile); if(bs.blocked){ await signOut(auth); clearProfileCache(); return; }
+          cacheProfile(profile); playWelcome(profile);
+        }catch(_){}
+      }
+    });
+    if(new URLSearchParams(location.search).get('blocked')){ openSignin(); show('si-msg','err','Your account has been blocked by an administrator.'); }
+  </script>
+</body>
+</html>

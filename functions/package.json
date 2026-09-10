@@ -1,0 +1,11 @@
+{
+  "name": "outlet-tracker-functions",
+  "description": "Server-side cleanup for the Keells New Outlet Tracker",
+  "private": true,
+  "engines": { "node": "20" },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^12.1.0",
+    "firebase-functions": "^5.0.0"
+  }
+}
